@@ -1,0 +1,577 @@
+"""Servidor HTTP local (stdlib) para o aplicativo desktop CubeBaby Studio.
+
+Separa completamente a camada de apresentação (UI) dos módulos de hardware, motor de timbres,
+banco SQLite de presets e integração com Agente de IA Online.
+"""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import sys
+import urllib.parse
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from cubebaby_studio.ai import CloudAIClient
+from cubebaby_studio.engine import (
+    ToneEngine,
+    compile_custom_pedalboard,
+    get_pedalboard_catalog,
+    parse_nam_file,
+    scan_windows_audio_plugins,
+    seed_default_presets,
+    translate_nam_to_cubebaby,
+)
+from cubebaby_studio.hardware import (
+    CubeBabyPatch,
+    FILTER_IR_PRESETS,
+    generate_filter_ir_wav,
+    detect_cubebaby_usb,
+    get_hardware_manifest,
+    list_midi_ports,
+    read_presets_from_hardware,
+    run_readonly_midi_probe,
+    send_live_param_to_hardware,
+    write_full_bank_to_hardware,
+    write_preset_to_hardware,
+)
+from cubebaby_studio.storage import (
+    AssetStore,
+    FAMOUS_PEDALBOARD_PACKS,
+    OnlineLibraryClient,
+    PresetStore,
+    RecordingStore,
+    decode_base64_audio,
+    decode_base64_wav,
+    encode_share_code,
+)
+
+
+class CubeBabyAppServer(ThreadingHTTPServer):
+    """Servidor local com estado injetado (store, engine, ai_client, ui_dir)."""
+
+    allow_reuse_address = True
+
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        store: PresetStore,
+        asset_store: AssetStore,
+        recording_store: RecordingStore,
+        online_library: OnlineLibraryClient,
+        tone_engine: ToneEngine,
+        ai_client: CloudAIClient,
+        ui_dir: Path,
+    ) -> None:
+        self.store = store
+        self.asset_store = asset_store
+        self.recording_store = recording_store
+        self.online_library = online_library
+        self.tone_engine = tone_engine
+        self.ai_client = ai_client
+        self.ui_dir = ui_dir
+        super().__init__(server_address, CubeBabyRequestHandler)
+
+
+class CubeBabyRequestHandler(BaseHTTPRequestHandler):
+    """Manipulador de rotas REST e arquivos estáticos da interface."""
+
+    server: CubeBabyAppServer
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        return
+
+    def _send_json(self, status: int, payload: Dict[str, Any]) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_json_body(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def _serve_static(self, rel_path: str) -> None:
+        if rel_path in ("", "/"):
+            rel_path = "index.html"
+        else:
+            rel_path = rel_path.lstrip("/")
+        target = (self.server.ui_dir / rel_path).resolve()
+        if not str(target).startswith(str(self.server.ui_dir.resolve())) or not target.is_file():
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso não encontrado."})
+            return
+        mime, _ = mimetypes.guess_type(str(target))
+        content = target.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{mime or 'application/octet-stream'}; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+
+        if path == "/api/health":
+            self._send_json(HTTPStatus.OK, {"status": "ok", "app": "CubeBaby Studio"})
+            return
+
+        if path == "/api/hardware":
+            self._send_json(HTTPStatus.OK, get_hardware_manifest())
+            return
+
+        if path == "/api/pedalboard/blocks":
+            self._send_json(HTTPStatus.OK, get_pedalboard_catalog())
+            return
+
+        if path == "/api/hardware/detect":
+            self._send_json(HTTPStatus.OK, detect_cubebaby_usb())
+            return
+
+        if path == "/api/hardware/midi/ports":
+            self._send_json(HTTPStatus.OK, list_midi_ports())
+            return
+
+        if path == "/api/hardware/midi/read-presets":
+            in_id = qs.get("in_port_id", [None])[0]
+            out_id = qs.get("out_port_id", [None])[0]
+            res = read_presets_from_hardware(
+                in_port_id=int(in_id) if in_id not in (None, "") else None,
+                out_port_id=int(out_id) if out_id not in (None, "") else None,
+            )
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/ai/config":
+            self._send_json(HTTPStatus.OK, self.server.ai_client.get_public_config())
+            return
+
+        if path == "/api/assets/irs":
+            self._send_json(HTTPStatus.OK, {"irs": self.server.asset_store.list_irs(), "filter_presets": FILTER_IR_PRESETS})
+            return
+
+        if path.startswith("/api/assets/irs/") and path.endswith("/download"):
+            ir_id = path.removeprefix("/api/assets/irs/").removesuffix("/download").strip("/")
+            match = next((x for x in self.server.asset_store.list_irs() if x.get("id") == ir_id), None)
+            if not match or not Path(match.get("stored_path", "")).is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Arquivo WAV não encontrado."})
+                return
+            wav_data = Path(match["stored_path"]).read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Disposition", f'attachment; filename="{match["filename"]}"')
+            self.send_header("Content-Length", str(len(wav_data)))
+            self.end_headers()
+            self.wfile.write(wav_data)
+            return
+
+        if path == "/api/recordings":
+            self._send_json(HTTPStatus.OK, {"recordings": self.server.recording_store.list_recordings()})
+            return
+
+        if path.startswith("/api/recordings/") and path.endswith("/download"):
+            rec_id = path.removeprefix("/api/recordings/").removesuffix("/download").strip("/")
+            rec = self.server.recording_store.get_recording(rec_id)
+            if not rec or not Path(rec.get("stored_path", "")).is_file():
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Gravação não encontrada."})
+                return
+            wav_data = Path(rec["stored_path"]).read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Disposition", f'inline; filename="{rec["filename"]}"')
+            self.send_header("Content-Length", str(len(wav_data)))
+            self.end_headers()
+            self.wfile.write(wav_data)
+            return
+
+        if path == "/api/plugins/scan":
+            self._send_json(HTTPStatus.OK, scan_windows_audio_plugins())
+            return
+
+        if path == "/api/community/config":
+            self._send_json(HTTPStatus.OK, self.server.online_library.get_public_config())
+            return
+
+        if path == "/api/assets/packs":
+            self._send_json(HTTPStatus.OK, {"packs": FAMOUS_PEDALBOARD_PACKS})
+            return
+
+        if path == "/api/presets":
+            q = qs.get("q", [""])[0]
+            tone_type = qs.get("tone_type", [""])[0]
+            items = self.server.store.list_presets(query=q, tone_type=tone_type)
+            self._send_json(HTTPStatus.OK, {"presets": items, "total": len(items)})
+            return
+
+        if path == "/api/presets/export":
+            preset_id = qs.get("id", [None])[0]
+            self._send_json(HTTPStatus.OK, self.server.store.export_json(preset_id=preset_id))
+            return
+
+        if path.startswith("/api/recordings/"):
+            rec_id = path.removeprefix("/api/recordings/").strip("/")
+            deleted = self.server.recording_store.delete_recording(rec_id)
+            if not deleted:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Gravação não encontrada."})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "id": rec_id})
+            return
+
+        if path.startswith("/api/assets/irs/"):
+            ir_id = path.removeprefix("/api/assets/irs/").strip("/")
+            deleted = self.server.asset_store.delete_ir(ir_id)
+            if not deleted:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "IR não encontrado."})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "id": ir_id})
+            return
+
+        if path.startswith("/api/presets/"):
+            preset_id = path.removeprefix("/api/presets/").strip("/")
+            preset = self.server.store.get_preset(preset_id)
+            if not preset:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Preset não encontrado."})
+                return
+            self._send_json(HTTPStatus.OK, {"preset": preset})
+            return
+
+        self._serve_static(path)
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        try:
+            body = self._read_json_body()
+        except Exception as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"JSON inválido: {exc}"})
+            return
+
+        if path == "/api/pedalboard/compile":
+            res = compile_custom_pedalboard(body.get("selection", body), body.get("fine_tune"))
+            self._send_json(HTTPStatus.OK, res)
+            return
+
+        if path == "/api/hardware/midi/live-param":
+            slot = str(body.get("slot") or "A").upper()
+            knob = str(body.get("knob") or "")
+            val = body.get("value")
+            in_id = body.get("in_port_id")
+            out_id = body.get("out_port_id")
+            res = send_live_param_to_hardware(
+                slot_letter=slot,
+                knob_name=knob,
+                ui_value=val,
+                in_port_id=int(in_id) if in_id not in (None, "") else None,
+                out_port_id=int(out_id) if out_id not in (None, "") else None,
+            )
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/hardware/midi/write-bank":
+            slots = body.get("slots", {})
+            in_id = body.get("in_port_id")
+            out_id = body.get("out_port_id")
+            res = write_full_bank_to_hardware(
+                slots_patches=slots,
+                in_port_id=int(in_id) if in_id not in (None, "") else None,
+                out_port_id=int(out_id) if out_id not in (None, "") else None,
+            )
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/hardware/midi/write-preset":
+            slot = str(body.get("slot") or "A").upper()
+            patch_data = body.get("patch", {})
+            in_id = body.get("in_port_id")
+            out_id = body.get("out_port_id")
+            res = write_preset_to_hardware(
+                slot_letter=slot,
+                patch_data=patch_data,
+                in_port_id=int(in_id) if in_id not in (None, "") else None,
+                out_port_id=int(out_id) if out_id not in (None, "") else None,
+            )
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/hardware/midi/probe":
+            in_id = body.get("in_port_id")
+            out_id = body.get("out_port_id")
+            listen_sec = float(body.get("listen_seconds") or 1.5)
+            report = run_readonly_midi_probe(
+                in_port_id=int(in_id) if in_id not in (None, "") else None,
+                out_port_id=int(out_id) if out_id not in (None, "") else None,
+                listen_seconds=listen_sec,
+            )
+            self._send_json(HTTPStatus.OK, report)
+            return
+
+        if path == "/api/ai/config":
+            try:
+                updated = self.server.ai_client.save_config(
+                    provider=str(body.get("provider") or "gemini"),
+                    model=body.get("model"),
+                    api_key=body.get("api_key") if "api_key" in body else None,
+                    base_url=body.get("base_url"),
+                )
+                self._send_json(HTTPStatus.OK, updated)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/ai/test":
+            res = self.server.ai_client.test_connection()
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/ai/chat":
+            try:
+                res = self.server.ai_client.chat_with_engineer(
+                    messages=body.get("messages", []),
+                    guitar_context=body.get("guitar_context"),
+                    current_patch=body.get("current_patch"),
+                )
+                self._send_json(HTTPStatus.OK, res)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/assets/irs/generate-filter":
+            try:
+                preset_id = str(body.get("preset_id") or "").strip()
+                wav_bytes = generate_filter_ir_wav(
+                    preset_id=preset_id,
+                    bass_db=float(body.get("bass_db") or 0),
+                    mid_db=float(body.get("mid_db") or 0),
+                    mid_freq=float(body.get("mid_freq") or 900),
+                    mid_q=float(body.get("mid_q") or 1.4),
+                    treble_db=float(body.get("treble_db") or 0),
+                    lowpass_hz=float(body.get("lowpass_hz") or 5500),
+                    highpass_hz=float(body.get("highpass_hz") or 85),
+                )
+                custom_name = str(body.get("name") or preset_id or "custom_filter_ir").strip().replace(" ", "_")
+                if not custom_name.lower().endswith(".wav"):
+                    custom_name += ".wav"
+                notes = str(body.get("notes") or (FILTER_IR_PRESETS[preset_id]["description"] if preset_id in FILTER_IR_PRESETS else "IR de filtro sintetizado 48kHz Mono"))
+                entry = self.server.asset_store.import_wav_ir(
+                    filename=custom_name,
+                    wav_bytes=wav_bytes,
+                    target_slot=int(body.get("target_slot") or 2),
+                    notes=notes,
+                )
+                self._send_json(HTTPStatus.CREATED, {"ir": entry})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/assets/irs/import":
+            try:
+                wav_bytes = decode_base64_wav(str(body.get("content_base64") or ""))
+                entry = self.server.asset_store.import_wav_ir(
+                    filename=str(body.get("filename") or "custom.wav"),
+                    wav_bytes=wav_bytes,
+                    target_slot=int(body.get("target_slot") or 2),
+                    notes=str(body.get("notes") or ""),
+                )
+                self._send_json(HTTPStatus.CREATED, {"ir": entry})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/recordings":
+            try:
+                wav_bytes = decode_base64_audio(str(body.get("content_base64") or ""))
+                entry = self.server.recording_store.save_wav_recording(
+                    title=str(body.get("title") or "Take Guitarra"),
+                    wav_bytes=wav_bytes,
+                    source_mode=str(body.get("source_mode") or "cube_baby_usb"),
+                    preset_summary=str(body.get("preset_summary") or ""),
+                )
+                self._send_json(HTTPStatus.CREATED, {"recording": entry})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/plugins/nam/import":
+            try:
+                raw_bytes = decode_base64_audio(str(body.get("content_base64") or ""))
+                nam_info = parse_nam_file(raw_bytes, filename=str(body.get("filename") or "model.nam"))
+                translated = translate_nam_to_cubebaby(nam_info)
+                self._send_json(HTTPStatus.OK, translated)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/community/share-code":
+            try:
+                code = encode_share_code(body)
+                self._send_json(HTTPStatus.OK, {"share_code": code})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/community/config":
+            try:
+                cfg = self.server.online_library.save_config(
+                    author=str(body.get("author") or "Guitarrista CubeBaby"),
+                    github_token=body.get("github_token") if "github_token" in body else None,
+                )
+                self._send_json(HTTPStatus.OK, cfg)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/community/publish":
+            try:
+                entry = self.server.online_library.publish_preset_to_gist(body)
+                self._send_json(HTTPStatus.CREATED, {"published": entry})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+            return
+
+        if path == "/api/community/fetch":
+            try:
+                preset = self.server.online_library.fetch_preset(str(body.get("source") or ""))
+                self._send_json(HTTPStatus.OK, {"preset": preset})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/assets/packs/import-builtin":
+            try:
+                res = self.server.asset_store.import_famous_pack_to_store(
+                    str(body.get("pack_id") or ""), self.server.store
+                )
+                self._send_json(HTTPStatus.CREATED, res)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/engineer/generate":
+            query = str(body.get("query") or "").strip()
+            if not query:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Informe o nome da música, artista ou estilo desejado."})
+                return
+            guitar_context = body.get("guitar_context")
+            mode = str(body.get("mode") or "auto")
+            try:
+                result = self.server.ai_client.generate_with_fallback(
+                    user_query=query,
+                    guitar_context=guitar_context,
+                    mode=mode,
+                    offline_engine=self.server.tone_engine,
+                )
+                self._send_json(HTTPStatus.OK, result)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+            return
+
+        if path == "/api/patch/instructions":
+            patch = CubeBabyPatch.from_dict(body.get("patch", body))
+            slot = str(body.get("target_slot") or "A")
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "patch": patch.to_dict(),
+                    "physical_instructions": patch.generate_physical_instructions(target_slot=slot),
+                },
+            )
+            return
+
+        if path == "/api/presets":
+            try:
+                created = self.server.store.create_preset(body)
+                self._send_json(HTTPStatus.CREATED, {"preset": created})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/presets/import":
+            try:
+                imported = self.server.store.import_json(body)
+                self._send_json(HTTPStatus.CREATED, {"imported": imported, "count": len(imported)})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path.startswith("/api/presets/") and path.endswith("/duplicate"):
+            preset_id = path.removeprefix("/api/presets/").removesuffix("/duplicate").strip("/")
+            duplicated = self.server.store.duplicate_preset(preset_id)
+            if not duplicated:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Preset não encontrado para duplicação."})
+                return
+            self._send_json(HTTPStatus.CREATED, {"preset": duplicated})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint não encontrado."})
+
+    def do_PUT(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        try:
+            body = self._read_json_body()
+        except Exception as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"JSON inválido: {exc}"})
+            return
+
+        if path.startswith("/api/presets/"):
+            preset_id = path.removeprefix("/api/presets/").strip("/")
+            updated = self.server.store.update_preset(preset_id, body)
+            if not updated:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Preset não encontrado."})
+                return
+            self._send_json(HTTPStatus.OK, {"preset": updated})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint não encontrado."})
+
+    def do_DELETE(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path.startswith("/api/presets/"):
+            preset_id = path.removeprefix("/api/presets/").strip("/")
+            deleted = self.server.store.delete_preset(preset_id)
+            if not deleted:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Preset não encontrado."})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "id": preset_id})
+            return
+
+        self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint não encontrado."})
+
+
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    db_path: Optional[Path] = None,
+    ai_config_path: Optional[Path] = None,
+) -> CubeBabyAppServer:
+    """Inicializa todas as camadas do CubeBaby Studio e retorna o servidor pronto."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        ui_dir = Path(sys._MEIPASS) / "cubebaby_studio" / "ui"  # type: ignore[attr-defined]
+        runtime_root = Path(sys.executable).resolve().parent
+    else:
+        base_dir = Path(__file__).resolve().parent.parent
+        ui_dir = base_dir / "ui"
+        runtime_root = base_dir.parent
+    resolved_db = db_path or (runtime_root / "data" / "cubebaby_presets.db")
+    store = PresetStore(resolved_db)
+    asset_store = AssetStore(resolved_db.parent)
+    recording_store = RecordingStore(resolved_db.parent)
+    online_library = OnlineLibraryClient(resolved_db.parent)
+    seed_default_presets(store)
+    tone_engine = ToneEngine()
+    ai_client = CloudAIClient(config_path=ai_config_path)
+    return CubeBabyAppServer((host, port), store, asset_store, recording_store, online_library, tone_engine, ai_client, ui_dir)
