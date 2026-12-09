@@ -28,8 +28,8 @@ git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
     git commit -m "feat: CubeBaby Studio (USB-MIDI SysEx, AI Tone Engineer, DSP Rack, Tuner)"
 }
-git remote get-url origin 2>$null | Out-Null
-if ($LASTEXITCODE -eq 0) {
+$existingOrigin = git remote | Select-String '^origin$'
+if ($existingOrigin) {
     git remote remove origin
 }
 git remote add origin $RepoUrl
