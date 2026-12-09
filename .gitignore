@@ -7,3 +7,9 @@ dist/
 *.spec
 .venv/
 venv/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
