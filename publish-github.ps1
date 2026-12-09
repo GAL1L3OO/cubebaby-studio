@@ -34,8 +34,11 @@ if ($existingOrigin) {
 }
 git remote add origin $RepoUrl
 
-git ls-remote $RepoUrl 2>$null | Out-Null
+$remoteCheckErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+git ls-remote $RepoUrl *> $null
 $remoteAvailable = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $remoteCheckErrorAction
 if (-not $remoteAvailable) {
     $ghCommand = Get-Command gh -ErrorAction SilentlyContinue
     $ghPath = $null
