@@ -35,9 +35,10 @@ jobs:
           name: CubeBabyStudio-Android-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to Release v1.8.0-test
+      - name: Attach APK to Release v1.8.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp android-app/app/build/outputs/apk/debug/app-debug.apk CubeBabyStudio-Android-v18-test.apk
-          gh release upload v1.8.0-test CubeBabyStudio-Android-v18-test.apk --clobber
+          gh release upload v1.8.0 CubeBabyStudio-Android-v18-test.apk --clobber
+
