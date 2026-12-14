@@ -247,12 +247,56 @@ function syncUIWithPatch() {
   refreshLivePhysicalInstructions();
 }
 
-function applyPatchToPedal(patchObj) {
+let _fullSyncBusy = false;
+async function pushFullPatchLiveIfEnabled(patchObj = state.patch) {
+  if (!state.usbLiveSync || _fullSyncBusy) return;
+  _fullSyncBusy = true;
+  try {
+    const inVal = document.getElementById("midi-in-select")?.value ?? "";
+    const outVal = document.getElementById("midi-out-select")?.value ?? "";
+    const keys = [
+      "type_slot", "gain", "tone", "mod",
+      "delay_time", "delay_fb", "delay_mix",
+      "reverb", "ir_cab_slot", "volume",
+      "footswitch_c_preamp", "footswitch_b_mod_delay", "footswitch_a_reverb_ir",
+    ];
+    for (const knob of keys) {
+      if (patchObj[knob] === undefined) continue;
+      const res = await fetch("/api/hardware/midi/live-param", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slot: state.targetSlot || "A",
+          knob,
+          value: patchObj[knob],
+          in_port_id: inVal === "" ? null : Number(inVal),
+          out_port_id: outVal === "" ? null : Number(outVal),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        state.usbLiveSync = false;
+        const cb = document.getElementById("toggle-usb-live-sync");
+        if (cb) cb.checked = false;
+        showToast(`USB Live Sync pausado: ${data.error || "sem resposta"}`);
+        break;
+      }
+    }
+  } catch (_) {}
+  finally {
+    _fullSyncBusy = false;
+  }
+}
+
+function applyPatchToPedal(patchObj, { pushLive = true } = {}) {
   const keys = Object.keys(state.patch);
   keys.forEach((k) => {
     if (patchObj[k] !== undefined) state.patch[k] = patchObj[k];
   });
   syncUIWithPatch();
+  if (pushLive && state.usbLiveSync) {
+    pushFullPatchLiveIfEnabled(state.patch);
+  }
 }
 
 /* ==================== USB DETECTION ==================== */
@@ -523,6 +567,13 @@ async function compileCustomPedalboardPreview() {
   const data = await res.json();
   state.customCompiled = data;
 
+  renderVisualStompboxStrip(selection, data);
+
+  const autoLive = document.getElementById("cb-auto-live-apply")?.checked;
+  if (autoLive && data.patch) {
+    applyPatchToPedal(data.patch, { pushLive: true });
+  }
+
   const out = document.getElementById("custom-compile-preview");
   out.innerHTML = `
     <div class="report-block" style="margin-bottom:6px">
@@ -531,6 +582,116 @@ async function compileCustomPedalboardPreview() {
       <ul>${(data.hardware_mapping_notes || []).map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>
     </div>
   `;
+}
+
+const _lastNonOffPedals = {
+  modulation: "chorus_classic",
+  delay: "solo_warm_delay",
+  reverb: "plate_rock",
+  ir_cab_slot: 3,
+};
+
+function renderVisualStompboxStrip(selection, compiled) {
+  const strip = document.getElementById("visual-stompbox-strip");
+  if (!strip || !state.pedalboardCatalog) return;
+
+  if (selection.modulation && selection.modulation !== "mod_off") _lastNonOffPedals.modulation = selection.modulation;
+  if (selection.delay && selection.delay !== "delay_off") _lastNonOffPedals.delay = selection.delay;
+  if (selection.reverb && selection.reverb !== "reverb_off") _lastNonOffPedals.reverb = selection.reverb;
+  if (selection.ir_cab_slot && Number(selection.ir_cab_slot) > 1) _lastNonOffPedals.ir_cab_slot = Number(selection.ir_cab_slot);
+
+  const findBlock = (group, id) => (state.pedalboardCatalog.blocks?.[group] || []).find((b) => b.id === id);
+  const ampBlock = findBlock("amp_drive", selection.amp_drive);
+  const modBlock = findBlock("modulation", selection.modulation);
+  const delBlock = findBlock("delay", selection.delay);
+  const revBlock = findBlock("reverb", selection.reverb);
+  const irObj = (state.pedalboardCatalog.ir_cabs || []).find((c) => Number(c.slot) === Number(selection.ir_cab_slot));
+
+  const cards = [
+    {
+      key: "amp",
+      cat: "1. AMP / DRIVE",
+      name: ampBlock ? ampBlock.name : selection.amp_drive,
+      sub: `TYPE ${compiled.patch?.type_slot ?? "?"} • GAIN ${compiled.patch?.gain ?? 0}%`,
+      active: selection.amp_drive !== "clean_bypass",
+      accent: "#ef4444",
+    },
+    {
+      key: "mod",
+      cat: "2. MODULAÇÃO",
+      name: modBlock ? modBlock.name : selection.modulation,
+      sub: modBlock ? modBlock.subtitle : "",
+      active: selection.modulation !== "mod_off",
+      accent: "#3b82f6",
+    },
+    {
+      key: "delay",
+      cat: "3. DELAY",
+      name: delBlock ? delBlock.name : selection.delay,
+      sub: `MIX ${compiled.patch?.delay_mix ?? 0}% • FB ${compiled.patch?.delay_fb ?? 0}%`,
+      active: selection.delay !== "delay_off",
+      accent: "#22d3ee",
+    },
+    {
+      key: "reverb",
+      cat: "4. REVERB",
+      name: revBlock ? revBlock.name : selection.reverb,
+      sub: `REV ${compiled.patch?.reverb ?? 0}%`,
+      active: selection.reverb !== "reverb_off",
+      accent: "#a855f7",
+    },
+    {
+      key: "ir",
+      cat: "5. GABINETE IR",
+      name: irObj ? irObj.name : `Slot ${selection.ir_cab_slot}`,
+      sub: irObj ? irObj.cab_type : "",
+      active: Number(selection.ir_cab_slot) > 1,
+      accent: "#f59e0b",
+    },
+  ];
+
+  strip.innerHTML = cards
+    .map(
+      (c) => `
+      <div class="stomp-pedal-card ${c.active ? "active" : "bypassed"}" style="--stomp-accent:${c.accent}">
+        <div class="stomp-pedal-head">
+          <span class="stomp-pedal-cat">${escapeHtml(c.cat)}</span>
+          <span class="stomp-led"></span>
+        </div>
+        <div>
+          <div class="stomp-pedal-name">${escapeHtml(c.name)}</div>
+          <div class="stomp-pedal-sub">${escapeHtml(c.sub)}</div>
+        </div>
+        <button type="button" class="stomp-footswitch-btn" data-stomp-toggle="${c.key}">
+          ${c.active ? "LIGADO (DESLIGAR)" : "BYPASS (LIGAR)"}
+        </button>
+      </div>
+    `
+    )
+    .join("");
+
+  strip.querySelectorAll("[data-stomp-toggle]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const k = btn.dataset.stompToggle;
+      if (k === "amp") {
+        const sel = document.getElementById("cb-amp-drive");
+        if (sel) sel.value = sel.value === "clean_bypass" ? "slash_sustain" : "clean_bypass";
+      } else if (k === "mod") {
+        const sel = document.getElementById("cb-modulation");
+        if (sel) sel.value = sel.value === "mod_off" ? _lastNonOffPedals.modulation : "mod_off";
+      } else if (k === "delay") {
+        const sel = document.getElementById("cb-delay");
+        if (sel) sel.value = sel.value === "delay_off" ? _lastNonOffPedals.delay : "delay_off";
+      } else if (k === "reverb") {
+        const sel = document.getElementById("cb-reverb");
+        if (sel) sel.value = sel.value === "reverb_off" ? _lastNonOffPedals.reverb : "reverb_off";
+      } else if (k === "ir") {
+        const sel = document.getElementById("cb-ir-cab");
+        if (sel) sel.value = Number(sel.value) <= 1 ? String(_lastNonOffPedals.ir_cab_slot) : "1";
+      }
+      await compileCustomPedalboardPreview();
+    });
+  });
 }
 
 function renderBankSlotsGrid() {
@@ -1469,32 +1630,35 @@ function playReferenceTone(freq) {
   } catch (_) {}
 }
 
-async function populateAudioInputs() {
+async function populateAudioInputs(explicitKeepId = "") {
   const sel = document.getElementById("tuner-audio-device");
-  if (!sel || !navigator.mediaDevices?.enumerateDevices) return;
+  const hSel = document.getElementById("hybrid-audio-device");
+  const rSel = document.getElementById("rec-audio-device");
+  if (!navigator.mediaDevices?.enumerateDevices) return;
   try {
     const devs = await navigator.mediaDevices.enumerateDevices();
     const inputs = devs.filter((d) => d.kind === "audioinput");
     if (!inputs.length) return;
-    let preferredId = "";
-    for (const d of inputs) {
-      const low = (d.label || "").toLowerCase();
-      if (low.includes("cube") || low.includes("usb") || low.includes("smartlink") || low.includes("cuvave")) {
-        preferredId = d.deviceId;
-        break;
+    const currentKeep = explicitKeepId || hSel?.value || sel?.value || "";
+    let preferredId = currentKeep && inputs.some((d) => d.deviceId === currentKeep) ? currentKeep : "";
+    if (!preferredId) {
+      for (const d of inputs) {
+        const low = (d.label || "").toLowerCase();
+        if (low.includes("cube") || low.includes("usb") || low.includes("smartlink") || low.includes("cuvave") || low.includes("m-vave")) {
+          preferredId = d.deviceId;
+          break;
+        }
       }
     }
     const htmlOpts = `<option value="">Entrada Padrão do Sistema</option>` +
       inputs
         .map(
           (d, i) =>
-            `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === preferredId ? "selected" : ""}>${escapeHtml(d.label || `Entrada de Áudio #${i + 1}`)}</option>`
+            `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === preferredId ? "selected" : ""}>${escapeHtml(d.label || `Entrada de Áudio #${i + 1} (libere mic para ver nome)`)}</option>`
         )
         .join("");
-    sel.innerHTML = htmlOpts;
-    const hSel = document.getElementById("hybrid-audio-device");
+    if (sel) sel.innerHTML = htmlOpts;
     if (hSel) hSel.innerHTML = htmlOpts;
-    const rSel = document.getElementById("rec-audio-device");
     if (rSel) rSel.innerHTML = htmlOpts;
   } catch (_) {}
 }
@@ -1964,26 +2128,59 @@ const hybrid = {
   envBuf: null,
 };
 
+function makeDriveCurve(amount) {
+  const k = Math.max(1, amount * 1.4);
+  const n = 2048;
+  const curve = new Float32Array(n);
+  const deg = Math.PI / 180;
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+
 function updateHybridParams() {
   if (!hybrid.running || !hybrid.nodes.wah) return;
   const n = hybrid.nodes;
   const t = hybrid.ctx.currentTime;
+  const bypassAll = Boolean(document.getElementById("fx-bypass-all")?.checked);
 
-  // Wah
-  const wahOn = document.getElementById("fx-wah-on").checked;
+  // 0. Overdrive & Noise Gate
+  const odOn = !bypassAll && Boolean(document.getElementById("fx-od-on")?.checked);
+  const odDrive = Number(document.getElementById("fx-od-drive")?.value || 35);
+  const odTone = Number(document.getElementById("fx-od-tone")?.value || 2600);
+  const odDVal = document.getElementById("fx-od-drive-val");
+  const odTVal = document.getElementById("fx-od-tone-val");
+  if (odDVal) odDVal.textContent = String(odDrive);
+  if (odTVal) odTVal.textContent = String(odTone);
+  if (n.odDry) {
+    n.odShaper.curve = makeDriveCurve(odDrive);
+    n.odToneFilter.frequency.setTargetAtTime(odTone, t, 0.02);
+    n.odDry.gain.setTargetAtTime(odOn ? 0 : 1, t, 0.02);
+    n.odWet.gain.setTargetAtTime(odOn ? 0.65 : 0, t, 0.02);
+  }
+
+  const gateThresh = Number(document.getElementById("fx-gate-thresh")?.value || -55);
+  const gateVal = document.getElementById("fx-gate-val");
+  if (gateVal) gateVal.textContent = String(gateThresh);
+
+  // Wah (Resonant Bandpass + Dry Blend for unmistakable CryBaby sweep)
+  const wahOn = !bypassAll && document.getElementById("fx-wah-on").checked;
   const wahFreq = Number(document.getElementById("fx-wah-freq").value);
   const wahQ = Number(document.getElementById("fx-wah-q").value);
   document.getElementById("fx-wah-freq-val").textContent = String(wahFreq);
   document.getElementById("fx-wah-q-val").textContent = String(wahQ);
-  n.wah.type = wahOn ? "peaking" : "allpass";
-  n.wah.gain.setTargetAtTime(wahOn ? 14 : 0, t, 0.02);
+  n.wah.type = "bandpass";
   if (document.getElementById("fx-wah-mode").value === "manual") {
     n.wah.frequency.setTargetAtTime(wahFreq, t, 0.02);
   }
-  n.wah.Q.setTargetAtTime(wahQ, t, 0.02);
+  n.wah.Q.setTargetAtTime(Math.max(1.2, wahQ * 0.75), t, 0.02);
+  n.wahDry.gain.setTargetAtTime(wahOn ? 0.18 : 1.0, t, 0.02);
+  n.wahWet.gain.setTargetAtTime(wahOn ? 2.4 : 0.0, t, 0.02);
 
   // Compressor
-  const compOn = document.getElementById("fx-comp-on").checked;
+  const compOn = !bypassAll && document.getElementById("fx-comp-on").checked;
   const cThresh = Number(document.getElementById("fx-comp-thresh").value);
   const cRatio = Number(document.getElementById("fx-comp-ratio").value);
   document.getElementById("fx-comp-thresh-val").textContent = String(cThresh);
@@ -1992,7 +2189,7 @@ function updateHybridParams() {
   n.comp.ratio.setTargetAtTime(compOn ? cRatio : 1, t, 0.02);
 
   // EQ 3 Bandas
-  const eqOn = document.getElementById("fx-eq-on").checked;
+  const eqOn = !bypassAll && document.getElementById("fx-eq-on").checked;
   const b = Number(document.getElementById("fx-eq-bass").value);
   const m = Number(document.getElementById("fx-eq-mid").value);
   const tr = Number(document.getElementById("fx-eq-treble").value);
@@ -2004,17 +2201,17 @@ function updateHybridParams() {
   n.eqTreble.gain.setTargetAtTime(eqOn ? tr : 0, t, 0.02);
 
   // Flanger
-  const flOn = document.getElementById("fx-flanger-on").checked;
+  const flOn = !bypassAll && document.getElementById("fx-flanger-on").checked;
   const flRate = Number(document.getElementById("fx-flanger-rate").value);
   const flDepth = Number(document.getElementById("fx-flanger-depth").value);
   document.getElementById("fx-flanger-rate-val").textContent = String(flRate);
   document.getElementById("fx-flanger-depth-val").textContent = String(flDepth);
   n.flLfo.frequency.setTargetAtTime(flRate, t, 0.02);
-  n.flDepthGain.gain.setTargetAtTime(flOn ? (flDepth / 100) * 0.003 : 0, t, 0.02);
-  n.flWet.gain.setTargetAtTime(flOn ? 0.55 : 0, t, 0.02);
+  n.flDepthGain.gain.setTargetAtTime(flOn ? (flDepth / 100) * 0.0035 : 0, t, 0.02);
+  n.flWet.gain.setTargetAtTime(flOn ? 0.6 : 0, t, 0.02);
 
   // Tremolo
-  const trOn = document.getElementById("fx-trem-on").checked;
+  const trOn = !bypassAll && document.getElementById("fx-trem-on").checked;
   const trRate = Number(document.getElementById("fx-trem-rate").value);
   const trDepth = Number(document.getElementById("fx-trem-depth").value);
   document.getElementById("fx-trem-rate-val").textContent = String(trRate);
@@ -2023,32 +2220,35 @@ function updateHybridParams() {
   n.tremDepth.gain.setTargetAtTime(trOn ? (trDepth / 100) * 0.45 : 0, t, 0.02);
 
   // Convolver IR Mix
-  const irOn = document.getElementById("fx-ir-on").checked && Boolean(n.convolver.buffer);
+  const irOn = !bypassAll && document.getElementById("fx-ir-on").checked && Boolean(n.convolver.buffer);
   n.irDry.gain.setTargetAtTime(irOn ? 0 : 1, t, 0.02);
   n.irWet.gain.setTargetAtTime(irOn ? 1 : 0, t, 0.02);
 
-  // 7. Pitch Shifter (Drop Tuning)
-  const pitchOn = document.getElementById("fx-pitch-on")?.checked;
+  // 7. Pitch Shifter (Drop Tuning dual-tap with directional slope & anti-phase cancellation)
+  const pitchOn = !bypassAll && document.getElementById("fx-pitch-on")?.checked;
   const semi = Number(document.getElementById("fx-pitch-semi")?.value || 0);
   if (n.pitchDry) {
     const activePitch = Boolean(pitchOn && semi !== 0);
     const ratio = Math.pow(2, semi / 12);
-    const rateHz = activePitch ? Math.abs(1 - ratio) * 14 : 0;
+    const rateHz = activePitch ? Math.abs(1 - ratio) * 12 : 0;
+    const modSign = semi < 0 ? 1 : -1;
     n.pitchDry.gain.setTargetAtTime(activePitch ? 0 : 1, t, 0.02);
-    n.pitchWet.gain.setTargetAtTime(activePitch ? 0.5 : 0, t, 0.02);
+    n.pitchWet.gain.setTargetAtTime(activePitch ? 0.55 : 0, t, 0.02);
+    n.pModA.gain.setTargetAtTime(modSign * 0.032, t, 0.02);
+    n.pModB.gain.setTargetAtTime(-modSign * 0.032, t, 0.02);
     n.pLfoA.frequency.setTargetAtTime(rateHz, t, 0.02);
     n.pLfoB.frequency.setTargetAtTime(rateHz, t, 0.02);
   }
 
   // 8. Shimmer Reverb
-  const shimOn = document.getElementById("fx-shimmer-on")?.checked;
+  const shimOn = !bypassAll && document.getElementById("fx-shimmer-on")?.checked;
   const shimMix = Number(document.getElementById("fx-shimmer-mix")?.value || 40);
   const shimEl = document.getElementById("fx-shimmer-mix-val");
   if (shimEl) shimEl.textContent = String(shimMix);
   if (n.shimWet) n.shimWet.gain.setTargetAtTime(shimOn ? (shimMix / 100) * 0.65 : 0, t, 0.02);
 
   // 9. Ping-Pong Delay + Parallel Dry Blend
-  const ppOn = document.getElementById("fx-pp-on")?.checked;
+  const ppOn = !bypassAll && document.getElementById("fx-pp-on")?.checked;
   const ppMs = Number(document.getElementById("fx-pp-time")?.value || 360);
   const parDry = Number(document.getElementById("fx-parallel-dry")?.value || 0);
   const ppEl = document.getElementById("fx-pp-time-val");
@@ -2058,7 +2258,7 @@ function updateHybridParams() {
   if (n.ppDelayL) {
     n.ppDelayL.delayTime.setTargetAtTime(ppMs / 1000, t, 0.02);
     n.ppDelayR.delayTime.setTargetAtTime(ppMs / 1000, t, 0.02);
-    n.ppWet.gain.setTargetAtTime(ppOn ? 0.45 : 0, t, 0.02);
+    n.ppWet.gain.setTargetAtTime(ppOn ? 0.48 : 0, t, 0.02);
     n.parallelDry.gain.setTargetAtTime(parDry / 100, t, 0.02);
   }
 
@@ -2070,11 +2270,29 @@ function updateHybridParams() {
 
 function hybridAutoWahLoop() {
   if (!hybrid.running || !hybrid.nodes.analyser) return;
+  hybrid.nodes.analyser.getFloatTimeDomainData(hybrid.envBuf);
+  let rms = 0;
+  for (let i = 0; i < hybrid.envBuf.length; i++) rms += hybrid.envBuf[i] * hybrid.envBuf[i];
+  rms = Math.sqrt(rms / hybrid.envBuf.length);
+
+  // VU Meter update
+  const db = rms > 0.00001 ? Math.max(-80, Math.round(20 * Math.log10(rms))) : -80;
+  const pct = Math.max(0, Math.min(100, ((db + 65) / 65) * 100));
+  const vuBar = document.getElementById("hybrid-vu-bar");
+  const vuDb = document.getElementById("hybrid-vu-db");
+  if (vuBar) vuBar.style.width = `${pct.toFixed(1)}%`;
+  if (vuDb) vuDb.textContent = db <= -79 ? "-∞ dB" : `${db} dB`;
+
+  // Noise Gate envelope
+  if (hybrid.nodes.gateGain) {
+    const gateOn = !document.getElementById("fx-bypass-all")?.checked && Boolean(document.getElementById("fx-gate-on")?.checked);
+    const gateThresh = Number(document.getElementById("fx-gate-thresh")?.value || -55);
+    const open = !gateOn || db >= gateThresh;
+    hybrid.nodes.gateGain.gain.setTargetAtTime(open ? 1 : 0.02, hybrid.ctx.currentTime, open ? 0.008 : 0.05);
+  }
+
+  // Auto-Wah envelope
   if (document.getElementById("fx-wah-on").checked && document.getElementById("fx-wah-mode").value === "auto") {
-    hybrid.nodes.analyser.getFloatTimeDomainData(hybrid.envBuf);
-    let rms = 0;
-    for (let i = 0; i < hybrid.envBuf.length; i++) rms += hybrid.envBuf[i] * hybrid.envBuf[i];
-    rms = Math.sqrt(rms / hybrid.envBuf.length);
     const sweepHz = Math.min(2300, 380 + rms * 9500);
     hybrid.nodes.wah.frequency.setTargetAtTime(sweepHz, hybrid.ctx.currentTime, 0.025);
   }
@@ -2097,8 +2315,33 @@ async function loadIrIntoHybridConvolver(irId) {
   }
 }
 
+function playHybridTestChord() {
+  if (!hybrid.running || !hybrid.ctx || !hybrid.nodes.inputBus) {
+    showToast("Ligue o Rack Híbrido primeiro para testar o som.");
+    return;
+  }
+  const ctx = hybrid.ctx;
+  const now = ctx.currentTime;
+  const freqs = [164.81, 246.94, 329.63, 392.0]; // Em guitar chord
+  freqs.forEach((f, idx) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(f, now + idx * 0.035);
+    g.gain.setValueAtTime(0.0001, now + idx * 0.035);
+    g.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.035 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.035 + 1.35);
+    osc.connect(g);
+    g.connect(hybrid.nodes.inputBus);
+    osc.start(now + idx * 0.035);
+    osc.stop(now + idx * 0.035 + 1.4);
+  });
+  showToast("Acorde de teste enviado pelo Rack DSP!");
+}
+
 async function toggleHybridRack() {
   const btn = document.getElementById("btn-hybrid-toggle");
+  const badge = document.getElementById("hybrid-status-badge");
   if (hybrid.running) {
     hybrid.running = false;
     if (hybrid.rafId) cancelAnimationFrame(hybrid.rafId);
@@ -2108,7 +2351,18 @@ async function toggleHybridRack() {
     hybrid.stream = null;
     hybrid.nodes = {};
     btn.textContent = "Ligar Rack Híbrido Ao Vivo";
+    if (badge) badge.textContent = "RACK DESLIGADO";
+    const vuBar = document.getElementById("hybrid-vu-bar");
+    const vuDb = document.getElementById("hybrid-vu-db");
+    if (vuBar) vuBar.style.width = "0%";
+    if (vuDb) vuDb.textContent = "-∞ dB";
     showToast("Rack Híbrido DSP desligado.");
+    return;
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast("Captura de áudio bloqueada pelo navegador: acesse via http://localhost:8765 (ou HTTPS).");
+    if (badge) badge.textContent = "ERRO: ABRA VIA LOCALHOST:8765 OU HTTPS";
     return;
   }
 
@@ -2122,13 +2376,37 @@ async function toggleHybridRack() {
         autoGainControl: false,
       },
     });
+    const usedTrack = stream.getAudioTracks()[0];
+    const usedSettings = usedTrack?.getSettings?.() || {};
+    await populateAudioInputs(usedSettings.deviceId || devId || "");
+
     const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+    if (ctx.state === "suspended") await ctx.resume();
+
     const src = ctx.createMediaStreamSource(stream);
+    const inputBus = ctx.createGain();
+    const gateGain = ctx.createGain();
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 512;
 
+    // 0. Overdrive WaveShaper + Tone
+    const odShaper = ctx.createWaveShaper();
+    odShaper.oversample = "2x";
+    odShaper.curve = makeDriveCurve(35);
+    const odToneFilter = ctx.createBiquadFilter();
+    odToneFilter.type = "lowpass";
+    odToneFilter.frequency.value = 2600;
+    const odDry = ctx.createGain(); odDry.gain.value = 1;
+    const odWet = ctx.createGain(); odWet.gain.value = 0;
+    const odSum = ctx.createGain();
+
     const comp = ctx.createDynamicsCompressor();
     const wah = ctx.createBiquadFilter();
+    wah.type = "bandpass";
+    const wahDry = ctx.createGain(); wahDry.gain.value = 1;
+    const wahWet = ctx.createGain(); wahWet.gain.value = 0;
+    const wahSum = ctx.createGain();
+
     const eqBass = ctx.createBiquadFilter(); eqBass.type = "lowshelf"; eqBass.frequency.value = 120;
     const eqMid = ctx.createBiquadFilter(); eqMid.type = "peaking"; eqMid.frequency.value = 900; eqMid.Q.value = 1.2;
     const eqTreble = ctx.createBiquadFilter(); eqTreble.type = "highshelf"; eqTreble.frequency.value = 4000;
@@ -2159,10 +2437,10 @@ async function toggleHybridRack() {
     const pDelayB = ctx.createDelay(0.15);
     const pLfoA = ctx.createOscillator(); pLfoA.type = "sawtooth"; pLfoA.frequency.value = 0;
     const pLfoB = ctx.createOscillator(); pLfoB.type = "sawtooth"; pLfoB.frequency.value = 0;
-    const pModA = ctx.createGain(); pModA.gain.value = 0.035;
-    const pModB = ctx.createGain(); pModB.gain.value = 0.035;
-    pDelayA.delayTime.value = 0.04;
-    pDelayB.delayTime.value = 0.04;
+    const pModA = ctx.createGain(); pModA.gain.value = 0.032;
+    const pModB = ctx.createGain(); pModB.gain.value = -0.032;
+    pDelayA.delayTime.value = 0.045;
+    pDelayB.delayTime.value = 0.045;
     pLfoA.connect(pModA); pModA.connect(pDelayA.delayTime);
     pLfoB.connect(pModB); pModB.connect(pDelayB.delayTime);
     pLfoA.start(); pLfoB.start();
@@ -2190,24 +2468,43 @@ async function toggleHybridRack() {
     const master = ctx.createGain(); master.gain.value = 0.8;
 
     // Roteamento da cadeia DSP + Paralelo
-    src.connect(analyser);
-    src.connect(parallelDry);
+    src.connect(inputBus);
+    inputBus.connect(analyser);
+    inputBus.connect(gateGain);
+
+    gateGain.connect(parallelDry);
     parallelDry.connect(master);
 
-    src.connect(pitchDry);
-    src.connect(pDelayA);
-    src.connect(pDelayB);
+    gateGain.connect(pitchDry);
+    gateGain.connect(pDelayA);
+    gateGain.connect(pDelayB);
     pitchDry.connect(pitchSum);
     pDelayA.connect(pitchWet);
     pDelayB.connect(pitchWet);
     pitchWet.connect(pitchSum);
 
-    pitchSum.connect(comp);
+    // Overdrive
+    pitchSum.connect(odDry);
+    pitchSum.connect(odShaper);
+    odShaper.connect(odToneFilter);
+    odToneFilter.connect(odWet);
+    odDry.connect(odSum);
+    odWet.connect(odSum);
+
+    // Compressor + Wah (dry/wet)
+    odSum.connect(comp);
+    comp.connect(wahDry);
     comp.connect(wah);
-    wah.connect(eqBass);
+    wah.connect(wahWet);
+    wahDry.connect(wahSum);
+    wahWet.connect(wahSum);
+
+    // EQ 3 Bandas
+    wahSum.connect(eqBass);
     eqBass.connect(eqMid);
     eqMid.connect(eqTreble);
 
+    // Flanger
     eqTreble.connect(flSum);
     eqTreble.connect(flDelay);
     flDelay.connect(flWet);
@@ -2247,7 +2544,10 @@ async function toggleHybridRack() {
     hybrid.stream = stream;
     hybrid.envBuf = new Float32Array(analyser.fftSize);
     hybrid.nodes = {
-      analyser, comp, wah, eqBass, eqMid, eqTreble, flLfo, flDepthGain, flWet, tremLfo, tremDepth,
+      inputBus, gateGain, analyser,
+      odShaper, odToneFilter, odDry, odWet,
+      comp, wah, wahDry, wahWet, eqBass, eqMid, eqTreble,
+      flLfo, flDepthGain, flWet, tremLfo, tremDepth,
       pitchDry, pitchWet, pLfoA, pLfoB, pModA, pModB,
       shimWet, ppDelayL, ppDelayR, ppWet, parallelDry,
       convolver, irDry, irWet, master,
@@ -2259,9 +2559,11 @@ async function toggleHybridRack() {
     if (selIr) await loadIrIntoHybridConvolver(selIr);
 
     btn.textContent = "Desligar Rack Híbrido";
+    if (badge) badge.textContent = `ATIVO (${ctx.sampleRate} Hz) • ${usedTrack?.label || "Entrada USB"}`;
     showToast("Rack Híbrido DSP ativo ao vivo! Use fone de ouvido.");
     hybridAutoWahLoop();
   } catch (err) {
+    if (badge) badge.textContent = `ERRO AO LIGAR: ${err.message}`;
     showToast(`Erro ao ligar Rack Híbrido: ${err.message}`);
   }
 }
@@ -2862,6 +3164,18 @@ function bindEvents() {
     document.getElementById(id)?.addEventListener("input", (e) => { document.getElementById(vId).textContent = e.target.value; });
   });
   document.getElementById("btn-hybrid-toggle")?.addEventListener("click", toggleHybridRack);
+  document.getElementById("btn-hybrid-test-tone")?.addEventListener("click", playHybridTestChord);
+  document.getElementById("btn-hybrid-refresh-audio")?.addEventListener("click", async () => {
+    await populateAudioInputs();
+    showToast("Lista de entradas de áudio atualizada!");
+  });
+  document.getElementById("hybrid-audio-device")?.addEventListener("change", async () => {
+    if (hybrid.running) {
+      await toggleHybridRack();
+      await toggleHybridRack();
+    }
+  });
+  navigator.mediaDevices?.addEventListener?.("devicechange", () => populateAudioInputs());
   document.getElementById("btn-rec-start")?.addEventListener("click", startUsbRecording);
   document.getElementById("btn-rec-stop")?.addEventListener("click", stopUsbRecording);
   document.getElementById("nam-import-form")?.addEventListener("submit", handleNamImport);
@@ -2903,7 +3217,7 @@ function bindEvents() {
       showToast("Configuração da Biblioteca Online salva!");
     }
   });
-  ["fx-wah-on","fx-wah-mode","fx-wah-freq","fx-wah-q","fx-comp-on","fx-comp-thresh","fx-comp-ratio","fx-eq-on","fx-eq-bass","fx-eq-mid","fx-eq-treble","fx-flanger-on","fx-flanger-rate","fx-flanger-depth","fx-trem-on","fx-trem-rate","fx-trem-depth","fx-pitch-on","fx-pitch-semi","fx-shimmer-on","fx-shimmer-mix","fx-pp-on","fx-pp-time","fx-parallel-dry","fx-ir-on","fx-master-gain"].forEach((id) => {
+  ["fx-bypass-all","fx-od-on","fx-od-drive","fx-od-tone","fx-gate-on","fx-gate-thresh","fx-wah-on","fx-wah-mode","fx-wah-freq","fx-wah-q","fx-comp-on","fx-comp-thresh","fx-comp-ratio","fx-eq-on","fx-eq-bass","fx-eq-mid","fx-eq-treble","fx-flanger-on","fx-flanger-rate","fx-flanger-depth","fx-trem-on","fx-trem-rate","fx-trem-depth","fx-pitch-on","fx-pitch-semi","fx-shimmer-on","fx-shimmer-mix","fx-pp-on","fx-pp-time","fx-parallel-dry","fx-ir-on","fx-master-gain"].forEach((id) => {
     document.getElementById(id)?.addEventListener("input", updateHybridParams);
     document.getElementById(id)?.addEventListener("change", updateHybridParams);
   });
@@ -2988,6 +3302,7 @@ function bindEvents() {
 window.addEventListener("DOMContentLoaded", async () => {
   applyTheme(localStorage.getItem("cubebaby_theme") || "dark");
   bindEvents();
+  initV18Features();
   initTu3LedBar();
   renderTunerStringButtons();
   populateAudioInputs();
@@ -2998,3 +3313,417 @@ window.addEventListener("DOMContentLoaded", async () => {
   await Promise.all([checkCloudAiConfig(), checkCubeBabyUsb(false), loadMidiPorts(), loadPedalboardCatalog(), loadFamousPacks(), loadImportedIrs(), loadRecordingsList(), loadCommunityConfig(), loadPresets()]);
   setInterval(() => checkCubeBabyUsb(false), 5000);
 });
+
+
+/* ==================== v18: SUB-TABS, RACK PRESETS, LOOPER, BACKING TRACK, METRONOME, STAGE & WEB MIDI ==================== */
+function bindSubTabs() {
+  document.querySelectorAll(".subtab-bar").forEach((bar) => {
+    const parent = bar.parentElement;
+    bar.querySelectorAll(".subtab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        bar.querySelectorAll(".subtab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const targetId = btn.dataset.subtarget;
+        parent.querySelectorAll(":scope > .subtab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === targetId);
+        });
+      });
+    });
+  });
+}
+
+const BUILTIN_RACK_PRESETS = [
+  {
+    id: "worship_shimmer",
+    name: "Clean Worship Shimmer (+12st)",
+    values: {
+      "fx-bypass-all": false, "fx-od-on": false, "fx-gate-on": false,
+      "fx-wah-on": false, "fx-comp-on": true, "fx-comp-thresh": -22, "fx-comp-ratio": 4,
+      "fx-eq-on": true, "fx-eq-bass": 1.5, "fx-eq-mid": -1.5, "fx-eq-treble": 3,
+      "fx-flanger-on": false, "fx-trem-on": false, "fx-pitch-on": false,
+      "fx-shimmer-on": true, "fx-shimmer-mix": 55, "fx-pp-on": true, "fx-pp-time": 420,
+    },
+  },
+  {
+    id: "lead_wah_pingpong",
+    name: "Lead CryBaby + Ping-Pong",
+    values: {
+      "fx-bypass-all": false, "fx-od-on": true, "fx-od-drive": 45, "fx-od-tone": 2800,
+      "fx-gate-on": true, "fx-gate-thresh": -58,
+      "fx-wah-on": true, "fx-wah-mode": "auto", "fx-wah-q": 5.5,
+      "fx-comp-on": true, "fx-eq-on": true, "fx-eq-mid": 3.5,
+      "fx-shimmer-on": false, "fx-pp-on": true, "fx-pp-time": 350, "fx-pitch-on": false,
+    },
+  },
+  {
+    id: "drop_d_metal",
+    name: "Drop D Metal Gate + Drive",
+    values: {
+      "fx-bypass-all": false, "fx-od-on": true, "fx-od-drive": 78, "fx-od-tone": 3400,
+      "fx-gate-on": true, "fx-gate-thresh": -48, "fx-wah-on": false,
+      "fx-comp-on": true, "fx-eq-on": true, "fx-eq-bass": 3, "fx-eq-mid": -2, "fx-eq-treble": 2.5,
+      "fx-pitch-on": true, "fx-pitch-semi": "-2", "fx-shimmer-on": false, "fx-pp-on": false,
+    },
+  },
+];
+
+function getAllRackPresets() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem("cubebaby_rack_presets") || "[]"); } catch (_) {}
+  return [...BUILTIN_RACK_PRESETS, ...saved];
+}
+
+function renderRackPresetsSelect() {
+  const sel = document.getElementById("rack-preset-select");
+  if (!sel) return;
+  const all = getAllRackPresets();
+  sel.innerHTML = `<option value="">-- Presets do Rack --</option>` +
+    all.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+}
+
+function applyRackPresetById(id) {
+  const found = getAllRackPresets().find((p) => p.id === id);
+  if (!found) return;
+  Object.entries(found.values).forEach(([elId, val]) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (el.type === "checkbox") el.checked = Boolean(val);
+    else el.value = String(val);
+  });
+  updateHybridParams();
+  showToast(`Preset do Rack "${found.name}" aplicado!`);
+}
+
+function saveCurrentRackPreset() {
+  const name = window.prompt("Nome do Preset do Rack Híbrido:", "Meu Rack Ao Vivo");
+  if (!name || !name.trim()) return;
+  const ids = [
+    "fx-bypass-all","fx-od-on","fx-od-drive","fx-od-tone","fx-gate-on","fx-gate-thresh",
+    "fx-wah-on","fx-wah-mode","fx-wah-freq","fx-wah-q","fx-comp-on","fx-comp-thresh","fx-comp-ratio",
+    "fx-eq-on","fx-eq-bass","fx-eq-mid","fx-eq-treble","fx-flanger-on","fx-flanger-rate","fx-flanger-depth",
+    "fx-trem-on","fx-trem-rate","fx-trem-depth","fx-pitch-on","fx-pitch-semi","fx-shimmer-on","fx-shimmer-mix",
+    "fx-pp-on","fx-pp-time","fx-parallel-dry","fx-ir-on","fx-master-gain",
+  ];
+  const values = {};
+  ids.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) values[id] = el.type === "checkbox" ? el.checked : el.value;
+  });
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem("cubebaby_rack_presets") || "[]"); } catch (_) {}
+  const newId = `user_${Date.now()}`;
+  saved.push({ id: newId, name: name.trim(), values });
+  localStorage.setItem("cubebaby_rack_presets", JSON.stringify(saved));
+  renderRackPresetsSelect();
+  const sel = document.getElementById("rack-preset-select");
+  if (sel) sel.value = newId;
+  showToast(`Preset do Rack "${name.trim()}" salvo!`);
+}
+
+/* --- Looper de Prática (Web Audio) --- */
+const looper = {
+  state: "empty", // empty | recording | playing | stopped
+  recorder: null,
+  chunks: [],
+  buffer: null,
+  source: null,
+  gainNode: null,
+  dest: null,
+};
+
+function updateLooperUi() {
+  const badge = document.getElementById("looper-status-badge");
+  const btnRec = document.getElementById("btn-looper-rec");
+  const btnPlay = document.getElementById("btn-looper-play");
+  const btnClear = document.getElementById("btn-looper-clear");
+  const stageBtn = document.getElementById("btn-stage-looper");
+  const labels = {
+    empty: "LOOPER VAZIO",
+    recording: "GRAVANDO LOOP...",
+    playing: "TOCANDO LOOP",
+    stopped: "LOOP PAUSADO",
+  };
+  if (badge) badge.textContent = labels[looper.state] || "LOOPER";
+  if (btnRec) btnRec.textContent = looper.state === "recording" ? "Parar Gravação & Tocar (L)" : "Gravar Loop (L)";
+  if (btnPlay) btnPlay.disabled = !looper.buffer;
+  if (btnClear) btnClear.disabled = !looper.buffer && looper.state !== "recording";
+  if (stageBtn) stageBtn.textContent = looper.state === "recording" ? "PARAR LOOP (L)" : (looper.state === "playing" ? "LOOP TOCANDO (L)" : "LOOPER REC/PLAY (L)");
+}
+
+function stopLooperPlayback() {
+  if (looper.source) {
+    try { looper.source.stop(); } catch (_) {}
+    looper.source.disconnect();
+    looper.source = null;
+  }
+}
+
+function startLooperPlayback() {
+  if (!looper.buffer || !hybrid.ctx) return;
+  stopLooperPlayback();
+  if (!looper.gainNode) {
+    looper.gainNode = hybrid.ctx.createGain();
+    looper.gainNode.connect(hybrid.ctx.destination);
+  }
+  const vol = Number(document.getElementById("looper-vol")?.value || 85) / 100;
+  looper.gainNode.gain.setValueAtTime(vol, hybrid.ctx.currentTime);
+  const src = hybrid.ctx.createBufferSource();
+  src.buffer = looper.buffer;
+  src.loop = true;
+  src.connect(looper.gainNode);
+  src.start();
+  looper.source = src;
+  looper.state = "playing";
+  updateLooperUi();
+}
+
+async function toggleLooperRec() {
+  if (!hybrid.running || !hybrid.ctx || !hybrid.nodes.master) {
+    await toggleHybridRack();
+    if (!hybrid.running) return;
+  }
+  if (looper.state === "recording") {
+    looper.recorder?.stop();
+    return;
+  }
+  stopLooperPlayback();
+  if (!looper.dest) {
+    looper.dest = hybrid.ctx.createMediaStreamDestination();
+    hybrid.nodes.master.connect(looper.dest);
+  }
+  looper.chunks = [];
+  const rec = new MediaRecorder(looper.dest.stream);
+  rec.ondataavailable = (ev) => { if (ev.data.size > 0) looper.chunks.push(ev.data); };
+  rec.onstop = async () => {
+    try {
+      const blob = new Blob(looper.chunks, { type: rec.mimeType || "audio/webm" });
+      const arr = await blob.arrayBuffer();
+      looper.buffer = await hybrid.ctx.decodeAudioData(arr);
+      startLooperPlayback();
+      showToast("Loop gravado e tocando em ciclo!");
+    } catch (err) {
+      looper.state = "empty";
+      updateLooperUi();
+      showToast(`Erro no Looper: ${err.message}`);
+    }
+  };
+  looper.recorder = rec;
+  rec.start();
+  looper.state = "recording";
+  updateLooperUi();
+  showToast("Gravando Loop! Toque sua base e aperte L novamente para fechar o loop.");
+}
+
+function toggleLooperPlay() {
+  if (!looper.buffer) return;
+  if (looper.state === "playing") {
+    stopLooperPlayback();
+    looper.state = "stopped";
+    updateLooperUi();
+  } else {
+    startLooperPlayback();
+  }
+}
+
+function clearLooper() {
+  if (looper.state === "recording") looper.recorder?.stop();
+  stopLooperPlayback();
+  looper.buffer = null;
+  looper.state = "empty";
+  updateLooperUi();
+  showToast("Loop limpo.");
+}
+
+/* --- Metrônomo Sincronizado --- */
+const metro = { running: false, timer: null, ctx: null, beat: 0, bpm: 120 };
+
+function playMetroClick() {
+  if (!metro.ctx) metro.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (metro.ctx.state === "suspended") metro.ctx.resume();
+  const now = metro.ctx.currentTime;
+  const osc = metro.ctx.createOscillator();
+  const g = metro.ctx.createGain();
+  const isAccent = metro.beat % 4 === 0;
+  osc.frequency.setValueAtTime(isAccent ? 1150 : 780, now);
+  const vol = (Number(document.getElementById("metro-vol")?.value || 65) / 100) * (isAccent ? 0.5 : 0.3);
+  g.gain.setValueAtTime(Math.max(0.001, vol), now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+  osc.connect(g);
+  g.connect(metro.ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.06);
+  const led = document.getElementById("metro-beat-led");
+  if (led) {
+    led.style.background = isAccent ? "#ef4444" : "#22d3ee";
+    setTimeout(() => { led.style.background = ""; }, 90);
+  }
+  metro.beat++;
+}
+
+function setMetroBpm(bpm) {
+  metro.bpm = Math.max(40, Math.min(220, Math.round(bpm)));
+  const slider = document.getElementById("metro-bpm");
+  const valEl = document.getElementById("metro-bpm-val");
+  const badgeEl = document.getElementById("metro-bpm-badge");
+  const stageBpm = document.getElementById("stage-bpm");
+  if (slider) slider.value = String(metro.bpm);
+  if (valEl) valEl.textContent = String(metro.bpm);
+  if (badgeEl) badgeEl.textContent = `${metro.bpm} BPM`;
+  if (stageBpm) stageBpm.textContent = `${metro.bpm} BPM`;
+  if (metro.running) {
+    clearInterval(metro.timer);
+    metro.timer = setInterval(playMetroClick, (60 / metro.bpm) * 1000);
+  }
+}
+
+function toggleMetronome() {
+  const btn = document.getElementById("btn-metro-toggle");
+  if (metro.running) {
+    metro.running = false;
+    clearInterval(metro.timer);
+    if (btn) btn.textContent = "Ligar Metrônomo (M)";
+    return;
+  }
+  metro.running = true;
+  metro.beat = 0;
+  playMetroClick();
+  metro.timer = setInterval(playMetroClick, (60 / metro.bpm) * 1000);
+  if (btn) btn.textContent = "Desligar Metrônomo (M)";
+}
+
+/* --- Modo Palco + Atalhos + Web MIDI --- */
+function toggleStageMode(forceOpen = null) {
+  const overlay = document.getElementById("stage-overlay");
+  if (!overlay) return;
+  const open = forceOpen === null ? overlay.classList.contains("hidden") : forceOpen;
+  overlay.classList.toggle("hidden", !open);
+  const titleEl = document.getElementById("stage-patch-title");
+  if (titleEl) titleEl.textContent = document.getElementById("current-patch-summary")?.textContent || "CubeBaby Studio";
+  document.querySelectorAll("[data-stage-slot]").forEach((b) => {
+    b.classList.toggle("btn-primary", b.dataset.stageSlot === state.targetSlot);
+  });
+}
+
+async function connectWebMidiController() {
+  const statusEl = document.getElementById("webmidi-status");
+  if (!navigator.requestMIDIAccess) {
+    if (statusEl) statusEl.textContent = "Web MIDI não suportado neste navegador";
+    showToast("Use Chrome/Edge/Brave no desktop para Web MIDI.");
+    return;
+  }
+  try {
+    const access = await navigator.requestMIDIAccess();
+    let count = 0;
+    access.inputs.forEach((input) => {
+      count++;
+      input.onmidimessage = (msg) => {
+        const [status, d1, d2] = msg.data;
+        const cmd = status & 0xF0;
+        if (cmd === 0xC0) {
+          const slotLetter = ["A", "B", "C"][d1 % 3];
+          const slotBtn = document.querySelector(`[data-slot="${slotLetter}"]`);
+          slotBtn?.click();
+        } else if (cmd === 0xB0 && d2 > 64) {
+          if (d1 >= 1 && d1 <= 4) activateScene(d1 - 1);
+          else if (d1 === 64) handleTapTempo();
+        }
+      };
+    });
+    if (statusEl) statusEl.textContent = count ? `Web MIDI: ${count} entrada(s) conectada(s)` : "Web MIDI: nenhum controlador externo";
+    showToast(count ? `Web MIDI ativo em ${count} controlador(es)!` : "Nenhum controlador MIDI externo encontrado.");
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Web MIDI erro: ${err.message}`;
+  }
+}
+
+function initV18Features() {
+  bindSubTabs();
+  renderRackPresetsSelect();
+
+  document.getElementById("rack-preset-select")?.addEventListener("change", (e) => {
+    if (e.target.value) applyRackPresetById(e.target.value);
+  });
+  document.getElementById("btn-rack-save-preset")?.addEventListener("click", saveCurrentRackPreset);
+
+  document.getElementById("btn-looper-rec")?.addEventListener("click", toggleLooperRec);
+  document.getElementById("btn-looper-play")?.addEventListener("click", toggleLooperPlay);
+  document.getElementById("btn-looper-clear")?.addEventListener("click", clearLooper);
+  document.getElementById("looper-vol")?.addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    const lbl = document.getElementById("looper-vol-val");
+    if (lbl) lbl.textContent = String(v);
+    if (looper.gainNode && hybrid.ctx) looper.gainNode.gain.setTargetAtTime(v / 100, hybrid.ctx.currentTime, 0.02);
+  });
+
+  // Backing Track
+  const btAudio = document.getElementById("bt-audio-el");
+  document.getElementById("bt-file-input")?.addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (!f || !btAudio) return;
+    btAudio.src = URL.createObjectURL(f);
+    btAudio.preservesPitch = true;
+    btAudio.playbackRate = Number(document.getElementById("bt-speed")?.value || 1);
+    btAudio.volume = Number(document.getElementById("bt-vol")?.value || 80) / 100;
+    document.getElementById("bt-file-name").textContent = f.name;
+    document.getElementById("btn-bt-play").disabled = false;
+    document.getElementById("btn-bt-stop").disabled = false;
+  });
+  document.getElementById("btn-bt-play")?.addEventListener("click", () => {
+    if (!btAudio?.src) return;
+    if (btAudio.paused) btAudio.play(); else btAudio.pause();
+  });
+  document.getElementById("btn-bt-stop")?.addEventListener("click", () => {
+    if (!btAudio) return;
+    btAudio.pause();
+    btAudio.currentTime = 0;
+  });
+  document.getElementById("bt-speed")?.addEventListener("input", (e) => {
+    const sp = Number(e.target.value);
+    document.getElementById("bt-speed-val").textContent = sp.toFixed(2);
+    if (btAudio) { btAudio.preservesPitch = true; btAudio.playbackRate = sp; }
+  });
+  document.getElementById("bt-vol")?.addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    document.getElementById("bt-vol-val").textContent = String(v);
+    if (btAudio) btAudio.volume = v / 100;
+  });
+
+  // Metronome
+  document.getElementById("btn-metro-toggle")?.addEventListener("click", toggleMetronome);
+  document.getElementById("metro-bpm")?.addEventListener("input", (e) => setMetroBpm(Number(e.target.value)));
+  document.getElementById("metro-vol")?.addEventListener("input", (e) => {
+    document.getElementById("metro-vol-val").textContent = e.target.value;
+  });
+
+  // Stage & Web MIDI
+  document.getElementById("btn-stage-open")?.addEventListener("click", () => toggleStageMode(true));
+  document.getElementById("btn-stage-open-top")?.addEventListener("click", () => toggleStageMode(true));
+  document.getElementById("btn-stage-close")?.addEventListener("click", () => toggleStageMode(false));
+  document.getElementById("btn-webmidi-connect")?.addEventListener("click", connectWebMidiController);
+  document.getElementById("btn-stage-tap")?.addEventListener("click", handleTapTempo);
+  document.getElementById("btn-stage-looper")?.addEventListener("click", toggleLooperRec);
+  document.querySelectorAll("[data-stage-slot]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelector(`[data-slot="${btn.dataset.stageSlot}"]`)?.click();
+      toggleStageMode(true);
+    });
+  });
+  document.querySelectorAll("[data-stage-scene]").forEach((btn) => {
+    btn.addEventListener("click", () => activateScene(Number(btn.dataset.stageScene)));
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    const k = e.key.toLowerCase();
+    if (k === "1" || k === "2" || k === "3" || k === "4") activateScene(Number(k) - 1);
+    else if (k === "a" || k === "b" || k === "c") document.querySelector(`[data-slot="${k.toUpperCase()}"]`)?.click();
+    else if (e.code === "Space") { e.preventDefault(); handleTapTempo(); }
+    else if (k === "l") toggleLooperRec();
+    else if (k === "p") toggleLooperPlay();
+    else if (k === "m") toggleMetronome();
+    else if (k === "f") toggleStageMode();
+    else if (e.key === "Escape") toggleStageMode(false);
+  });
+}
