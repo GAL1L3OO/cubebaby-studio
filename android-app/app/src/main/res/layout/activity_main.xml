@@ -1,52 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
-    <LinearLayout
+    android:background="@color/bg_root">
+
+    <WebView
+        android:id="@+id/webView"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/txtStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="CubeBaby Studio Android (USB-OTG)"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:paddingBottom="12dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingBottom="12dp">
-            <Button android:id="@+id/btnConnect" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Conectar OTG" />
-            <Button android:id="@+id/btnRead" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Ler Pedal" />
-            <Button android:id="@+id/btnWrite" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Gravar Flash" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingBottom="16dp">
-            <Button android:id="@+id/btnSlotA" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Slot A" />
-            <Button android:id="@+id/btnSlotB" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Slot B" />
-            <Button android:id="@+id/btnSlotC" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Slot C" />
-        </LinearLayout>
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="GAIN" />
-        <SeekBar android:id="@+id/seekGain" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:paddingBottom="12dp" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TONE" />
-        <SeekBar android:id="@+id/seekTone" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:paddingBottom="12dp" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="REVERB" />
-        <SeekBar android:id="@+id/seekReverb" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:paddingBottom="12dp" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VOLUME" />
-        <SeekBar android:id="@+id/seekVol" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" />
-    </LinearLayout>
-</ScrollView>
+        android:layout_height="match_parent" />
+</FrameLayout>

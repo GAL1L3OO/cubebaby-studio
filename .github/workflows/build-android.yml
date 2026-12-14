@@ -39,6 +39,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk CubeBabyStudio-Android-v18-test.apk
-          gh release upload v1.8.0 CubeBabyStudio-Android-v18-test.apk --clobber
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk CubeBabyStudio-Android-v1.8.0.apk
+          gh release upload v1.8.0 CubeBabyStudio-Android-v1.8.0.apk --clobber
 

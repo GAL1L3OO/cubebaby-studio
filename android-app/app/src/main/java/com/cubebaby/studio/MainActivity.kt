@@ -1,139 +1,255 @@
 package com.cubebaby.studio
 
-import android.content.Context
-import android.media.midi.*
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.widget.*
+import android.webkit.*
 import androidx.appcompat.app.AppCompatActivity
-import java.io.ByteArrayOutputStream
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var midiManager: MidiManager
-    private var midiDevice: MidiDevice? = null
-    private var inputPort: MidiInputPort? = null
-    private var outputPort: MidiOutputPort? = null
+    private lateinit var webView: WebView
+    private lateinit var transport: UsbMidiTransport
 
-    private var currentSlot = 0
-    private val slots = mutableListOf(CubeBabyPatch(), CubeBabyPatch(), CubeBabyPatch())
-    private val rxBuf = ByteArrayOutputStream()
+    @Volatile private var usbConnected = false
+    @Volatile private var usbLabel = "Conecte a Cube Baby via cabo OTG"
+    private val usbLogs = ArrayList<String>()
 
-    private lateinit var txtStatus: TextView
-    private lateinit var seekGain: SeekBar
-    private lateinit var seekTone: SeekBar
-    private lateinit var seekReverb: SeekBar
-    private lateinit var seekVol: SeekBar
+    @Volatile private var pendingLatch: CountDownLatch? = null
+    @Volatile private var lastReadSlots: List<CubeBabyPatch>? = null
+    @Volatile private var lastAckReceived = false
+    private val cachedSlots = mutableListOf(CubeBabyPatch(), CubeBabyPatch(), CubeBabyPatch())
 
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        txtStatus = findViewById(R.id.txtStatus)
-        seekGain = findViewById(R.id.seekGain)
-        seekTone = findViewById(R.id.seekTone)
-        seekReverb = findViewById(R.id.seekReverb)
-        seekVol = findViewById(R.id.seekVol)
-
-        midiManager = getSystemService(Context.MIDI_SERVICE) as MidiManager
-        findViewById<Button>(R.id.btnConnect).setOnClickListener { connectCubeBaby() }
-        findViewById<Button>(R.id.btnRead).setOnClickListener { sendFrame(CubeBabySysEx.buildReadAllPresetsRequest()) }
-        findViewById<Button>(R.id.btnWrite).setOnClickListener { writeCurrentSlotToFlash() }
-        findViewById<Button>(R.id.btnSlotA).setOnClickListener { selectSlot(0) }
-        findViewById<Button>(R.id.btnSlotB).setOnClickListener { selectSlot(1) }
-        findViewById<Button>(R.id.btnSlotC).setOnClickListener { selectSlot(2) }
-
-        bindSeek(seekGain, 0x02, 15) { slots[currentSlot].gain = it }
-        bindSeek(seekTone, 0x01, 7) { slots[currentSlot].tone = it }
-        bindSeek(seekReverb, 0x03, 15) { slots[currentSlot].reverb = it }
-        bindSeek(seekVol, 0x05, 127) { slots[currentSlot].volume = it }
-
-        connectCubeBaby()
-    }
-
-    private fun bindSeek(bar: SeekBar, paramId: Int, maxHardware: Int, onUpdate: (Int) -> Unit) {
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                onUpdate(progress)
-                val hwVal = ((progress / 100.0) * maxHardware).toInt().coerceIn(0, maxHardware)
-                sendFrame(CubeBabySysEx.buildLiveParamFrame(currentSlot, paramId, hwVal))
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-    }
-
-    private fun selectSlot(idx: Int) {
-        currentSlot = idx
-        val p = slots[idx]
-        seekGain.progress = p.gain
-        seekTone.progress = p.tone
-        seekReverb.progress = p.reverb
-        seekVol.progress = p.volume
-        txtStatus.text = "Slot ativo: ${'A' + idx} (TYPE ${p.typeSlot} • IR ${p.irCabSlot})"
-    }
-
-    private fun connectCubeBaby() {
-        val infos = midiManager.devices
-        val target = infos.firstOrNull {
-            val name = it.properties.getString(MidiDeviceInfo.PROPERTY_NAME)?.lowercase() ?: ""
-            name.contains("cube") || name.contains("sinco") || name.contains("usb")
-        } ?: infos.firstOrNull()
-
-        if (target == null) {
-            txtStatus.text = "Conecte a Cube Baby via cabo USB-OTG e toque em Conectar."
-            return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
         }
 
-        midiManager.openDevice(target, { dev ->
-            midiDevice = dev
-            inputPort = dev.openInputPort(0)
-            outputPort = dev.openOutputPort(0)
-            outputPort?.connect(object : MidiReceiver() {
-                override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-                    handleMidiBytes(msg.sliceArray(offset until offset + count))
-                }
-            })
-            runOnUiThread {
-                txtStatus.text = "Conectado via OTG! Lendo presets A/B/C..."
-                sendFrame(CubeBabySysEx.buildReadAllPresetsRequest())
-            }
-        }, Handler(Looper.getMainLooper()))
-    }
-
-    private fun handleMidiBytes(bytes: ByteArray) {
-        for (b in bytes) {
-            val v = b.toInt() and 0xFF
-            if (v == 0xF0) rxBuf.reset()
-            rxBuf.write(v)
-            if (v == 0xF7) {
-                val frame = rxBuf.toByteArray()
-                rxBuf.reset()
+        transport = UsbMidiTransport(
+            context = this,
+            onStatus = { connected, label ->
+                usbConnected = connected
+                usbLabel = label
+            },
+            onSysExFrame = { frame ->
                 val parsed = CubeBabySysEx.parsePresetsResponse(frame)
                 if (parsed != null && parsed.size == 3) {
-                    runOnUiThread {
-                        slots.clear()
-                        slots.addAll(parsed)
-                        selectSlot(currentSlot)
-                        Toast.makeText(this, "Presets A/B/C carregados da Cube Baby!", Toast.LENGTH_SHORT).show()
-                    }
+                    lastReadSlots = parsed
+                    cachedSlots.clear()
+                    cachedSlots.addAll(parsed)
+                    pendingLatch?.countDown()
+                } else if (frame.size == 12 && (frame[10].toInt() and 0xFF) == 0x01) {
+                    lastAckReceived = true
+                    pendingLatch?.countDown()
+                }
+            },
+            onLog = { line ->
+                synchronized(usbLogs) {
+                    usbLogs.add(line)
+                    if (usbLogs.size > 30) usbLogs.removeAt(0)
                 }
             }
+        )
+        transport.register()
+        transport.connect()
+
+        webView = findViewById(R.id.webView)
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
         }
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread { request.grant(request.resources) }
+            }
+        }
+
+        webView.addJavascriptInterface(AndroidBridge(), "AndroidCubeBaby")
+        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
-    private fun sendFrame(frame: ByteArray) {
-        inputPort?.send(frame, 0, frame.size)
+    override fun onDestroy() {
+        transport.unregister()
+        super.onDestroy()
     }
 
-    private fun writeCurrentSlotToFlash() {
-        val block48 = ByteArray(48)
-        for (i in 0..2) {
-            val s16 = CubeBabySysEx.encodeSlot16(slots[i])
-            System.arraycopy(s16, 0, block48, i * 16, 16)
+    private fun patchToJson(p: CubeBabyPatch): JSONObject = JSONObject().apply {
+        put("type_slot", p.typeSlot)
+        put("tone", p.tone)
+        put("gain", p.gain)
+        put("reverb", p.reverb)
+        put("delay_mix", p.delayMix)
+        put("volume", p.volume)
+        put("delay_fb", p.delayFb)
+        put("delay_time", p.delayTime)
+        put("mod", p.mod)
+        put("ir_cab_slot", p.irCabSlot)
+        put("footswitch_c_preamp", p.swCPreamp)
+        put("footswitch_b_mod_delay", p.swBModDelay)
+        put("footswitch_a_reverb_ir", p.swAReverbIr)
+    }
+
+    private fun jsonToPatch(j: JSONObject): CubeBabyPatch = CubeBabyPatch(
+        typeSlot = j.optInt("type_slot", 5),
+        tone = j.optInt("tone", 55),
+        gain = j.optInt("gain", 65),
+        reverb = j.optInt("reverb", 35),
+        delayMix = j.optInt("delay_mix", 25),
+        volume = j.optInt("volume", 75),
+        delayFb = j.optInt("delay_fb", 30),
+        delayTime = j.optInt("delay_time", 45),
+        mod = j.optInt("mod", 50),
+        irCabSlot = j.optInt("ir_cab_slot", 3),
+        swCPreamp = j.optBoolean("footswitch_c_preamp", true),
+        swBModDelay = j.optBoolean("footswitch_b_mod_delay", true),
+        swAReverbIr = j.optBoolean("footswitch_a_reverb_ir", true)
+    )
+
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun connectUsb() {
+            runOnUiThread { transport.connect() }
         }
-        sendFrame(CubeBabySysEx.buildWriteAllPresetsFrame(block48))
-        Toast.makeText(this, "Banco A/B/C gravado na Flash!", Toast.LENGTH_SHORT).show()
+
+        @JavascriptInterface
+        fun getUsbStatusJson(): String {
+            val logsArr = JSONArray()
+            synchronized(usbLogs) { usbLogs.forEach { logsArr.put(it) } }
+            return JSONObject().apply {
+                put("status", if (usbConnected) "connected" else "disconnected")
+                put("platform", "Android USB-OTG")
+                put("primary_device", JSONObject().apply {
+                    put("name", usbLabel)
+                    put("vid_pid", "301A:5555")
+                    put("source", "Android UsbManager / MidiManager")
+                })
+                put("matched_devices", JSONArray())
+                put("audio_interfaces", JSONArray().apply { put("Android USB Audio / Microfone") })
+                put("midi_interfaces", JSONArray().apply { if (usbConnected) put(usbLabel) })
+                put("troubleshooting", logsArr)
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun getMidiPortsJson(): String {
+            val ins = JSONArray()
+            val outs = JSONArray()
+            if (usbConnected) {
+                ins.put(JSONObject().apply { put("id", 0); put("name", usbLabel); put("is_cubebaby", true) })
+                outs.put(JSONObject().apply { put("id", 0); put("name", usbLabel); put("is_cubebaby", true) })
+            }
+            return JSONObject().apply {
+                put("inputs", ins)
+                put("outputs", outs)
+                put("recommended_in", if (usbConnected) 0 else JSONObject.NULL)
+                put("recommended_out", if (usbConnected) 0 else JSONObject.NULL)
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun readPresetsJson(): String {
+            if (!usbConnected) {
+                transport.connect()
+                return JSONObject().put("ok", false).put("error", "Cube Baby não conectada via cabo USB-OTG.").toString()
+            }
+            lastReadSlots = null
+            val latch = CountDownLatch(1)
+            pendingLatch = latch
+            val sent = transport.sendSysEx(CubeBabySysEx.buildReadAllPresetsRequest())
+            if (!sent) return JSONObject().put("ok", false).put("error", "Falha ao enviar leitura SysEx via OTG.").toString()
+            latch.await(1500, TimeUnit.MILLISECONDS)
+            val res = lastReadSlots ?: return JSONObject().put("ok", false).put("error", "Sem resposta SysEx da Cube Baby (confira o cabo OTG de dados).").toString()
+            return JSONObject().apply {
+                put("ok", true)
+                put("slots", JSONObject().apply {
+                    put("A", patchToJson(res[0]))
+                    put("B", patchToJson(res[1]))
+                    put("C", patchToJson(res[2]))
+                })
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun writeSinglePresetJson(slotLetter: String, patchJsonStr: String): String {
+            if (!usbConnected) return JSONObject().put("ok", false).put("error", "Cube Baby não conectada via OTG.").toString()
+            val idx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
+            cachedSlots[idx] = jsonToPatch(JSONObject(patchJsonStr))
+            val block48 = ByteArray(48)
+            for (i in 0..2) System.arraycopy(CubeBabySysEx.encodeSlot16(cachedSlots[i]), 0, block48, i * 16, 16)
+            lastAckReceived = false
+            val latch = CountDownLatch(1)
+            pendingLatch = latch
+            val ok = transport.sendSysEx(CubeBabySysEx.buildWriteAllPresetsFrame(block48))
+            if (ok) latch.await(1000, TimeUnit.MILLISECONDS)
+            return JSONObject().put("ok", ok).put("ack", lastAckReceived).toString()
+        }
+
+        @JavascriptInterface
+        fun writeBankJson(slotsJsonStr: String): String {
+            if (!usbConnected) return JSONObject().put("ok", false).put("error", "Cube Baby não conectada via OTG.").toString()
+            val j = JSONObject(slotsJsonStr)
+            listOf("A", "B", "C").forEachIndexed { i, k ->
+                if (j.has(k)) cachedSlots[i] = jsonToPatch(j.getJSONObject(k))
+            }
+            val block48 = ByteArray(48)
+            for (i in 0..2) System.arraycopy(CubeBabySysEx.encodeSlot16(cachedSlots[i]), 0, block48, i * 16, 16)
+            val ok = transport.sendSysEx(CubeBabySysEx.buildWriteAllPresetsFrame(block48))
+            return JSONObject().put("ok", ok).toString()
+        }
+
+        @JavascriptInterface
+        fun sendLiveParamJson(slotLetter: String, knob: String, valueStr: String): String {
+            if (!usbConnected) return JSONObject().put("ok", false).put("error", "USB OTG desconectada").toString()
+            val slotIdx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
+            val num = valueStr.toDoubleOrNull() ?: if (valueStr == "true") 1.0 else 0.0
+            val pair: Pair<Int, Int>? = when (knob) {
+                "type_slot" -> 0x00 to (num.toInt() - 1).coerceIn(0, 8)
+                "tone" -> 0x01 to ((num / 100.0) * 7).roundToInt().coerceIn(0, 7)
+                "gain" -> 0x02 to ((num / 100.0) * 15).roundToInt().coerceIn(0, 15)
+                "reverb" -> 0x03 to ((num / 100.0) * 15).roundToInt().coerceIn(0, 15)
+                "delay_mix" -> 0x04 to ((num / 100.0) * 127).roundToInt().coerceIn(0, 127)
+                "volume" -> 0x05 to ((num / 100.0) * 127).roundToInt().coerceIn(0, 127)
+                "delay_fb" -> 0x06 to ((num / 100.0) * 31).roundToInt().coerceIn(0, 31)
+                "delay_time" -> 0x07 to ((num / 100.0) * 127).roundToInt().coerceIn(0, 127)
+                "mod" -> 0x08 to (if (num.toInt() in 44..56) 8 else ((num / 100.0) * 15).roundToInt().coerceIn(0, 15))
+                "ir_cab_slot" -> 0x09 to (num.toInt() - 1).coerceIn(0, 8)
+                "footswitch_c_preamp" -> 0x0A to if (num > 0) 1 else 0
+                "footswitch_b_mod_delay" -> 0x0B to if (num > 0) 1 else 0
+                "footswitch_a_reverb_ir" -> 0x0C to if (num > 0) 1 else 0
+                else -> null
+            }
+            if (pair == null) return JSONObject().put("ok", true).toString()
+            val ok = transport.sendSysEx(CubeBabySysEx.buildLiveParamFrame(slotIdx, pair.first, pair.second))
+            return JSONObject().put("ok", ok).toString()
+        }
     }
 }

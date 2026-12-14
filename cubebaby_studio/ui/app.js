@@ -245,6 +245,7 @@ function syncUIWithPatch() {
   }
 
   refreshLivePhysicalInstructions();
+  if (typeof renderStageModeState === "function") renderStageModeState();
 }
 
 let _fullSyncBusy = false;
@@ -1851,6 +1852,12 @@ function tunerLoop() {
     needleEl.style.left = `${pct}%`;
     needleEl.classList.toggle("in-tune", inTune);
     updateTu3LedBar(info.cents, true);
+    const stNote = document.getElementById("stage-note");
+    const stCents = document.getElementById("stage-cents");
+    const stNeedle = document.getElementById("stage-meter-needle");
+    if (stNote) { stNote.textContent = info.label; stNote.classList.toggle("in-tune", inTune); }
+    if (stCents) stCents.textContent = `${info.cents > 0 ? "+" : ""}${info.cents} cents`;
+    if (stNeedle) { stNeedle.style.left = `${pct}%`; stNeedle.classList.toggle("in-tune", inTune); }
 
     if (inTune) dirEl.textContent = "AFINADO!";
     else if (info.cents < 0) dirEl.textContent = "Grave — aperte a tarraxa (subir tom)";
@@ -3447,7 +3454,8 @@ function updateLooperUi() {
   if (btnRec) btnRec.textContent = looper.state === "recording" ? "Parar Gravação & Tocar (L)" : "Gravar Loop (L)";
   if (btnPlay) btnPlay.disabled = !looper.buffer;
   if (btnClear) btnClear.disabled = !looper.buffer && looper.state !== "recording";
-  if (stageBtn) stageBtn.textContent = looper.state === "recording" ? "PARAR LOOP (L)" : (looper.state === "playing" ? "LOOP TOCANDO (L)" : "LOOPER REC/PLAY (L)");
+  const stLoopLbl = document.getElementById("stage-looper-label");
+  if (stLoopLbl) stLoopLbl.textContent = looper.state === "recording" ? "PARAR REC" : (looper.state === "playing" ? "TOCANDO" : "LOOPER");
 }
 
 function stopLooperPlayback() {
@@ -3592,16 +3600,55 @@ function toggleMetronome() {
 }
 
 /* --- Modo Palco + Atalhos + Web MIDI --- */
+function renderStageModeState() {
+  const slotBadge = document.getElementById("stage-slot-badge");
+  const titleEl = document.getElementById("stage-patch-title");
+  const paramsEl = document.getElementById("stage-params-strip");
+  const usbBadge = document.getElementById("stage-usb-badge");
+  const p = state.patch;
+  if (slotBadge) slotBadge.textContent = `SLOT ${state.targetSlot || "A"}`;
+  if (titleEl) titleEl.textContent = document.getElementById("current-patch-summary")?.textContent || "CubeBaby Studio";
+  if (usbBadge) usbBadge.textContent = document.getElementById("usb-pill-text")?.textContent || "USB";
+  if (paramsEl) {
+    paramsEl.innerHTML = [
+      `GAIN ${p.gain}%`,
+      `TONE ${p.tone}%`,
+      `MOD ${p.mod}%`,
+      `DELAY ${p.delay_mix}%`,
+      `REV ${p.reverb}%`,
+      `VOL ${p.volume}%`,
+    ].map((t) => `<span class="mono-tag">${t}</span>`).join("");
+  }
+
+  const fsC = document.getElementById("stage-fs-c");
+  const fsB = document.getElementById("stage-fs-b");
+  const fsA = document.getElementById("stage-fs-a");
+  if (fsC) fsC.classList.toggle("active", Boolean(p.footswitch_c_preamp));
+  if (fsB) fsB.classList.toggle("active", Boolean(p.footswitch_b_mod_delay));
+  if (fsA) fsA.classList.toggle("active", Boolean(p.footswitch_a_reverb_ir));
+  const preamp = state.hardware?.preamps?.find((x) => x.slot === p.type_slot);
+  const ir = state.hardware?.ir_cabs?.find((x) => x.slot === p.ir_cab_slot);
+  const cSub = document.getElementById("stage-fs-c-sub");
+  const bSub = document.getElementById("stage-fs-b-sub");
+  const aSub = document.getElementById("stage-fs-a-sub");
+  if (cSub) cSub.textContent = `${preamp ? preamp.name : `TYPE ${p.type_slot}`} • GAIN ${p.gain}%`;
+  if (bSub) bSub.textContent = `${modInfo(p.mod).label} • DLY ${p.delay_mix}%`;
+  if (aSub) aSub.textContent = `REV ${p.reverb}% • ${ir ? ir.name : `IR ${p.ir_cab_slot}`}`;
+
+  document.querySelectorAll("[data-stage-slot]").forEach((b) => {
+    b.classList.toggle("active-pad", b.dataset.stageSlot === (state.targetSlot || "A"));
+  });
+  document.querySelectorAll("[data-stage-scene]").forEach((b) => {
+    b.classList.toggle("active-pad", Number(b.dataset.stageScene) === activeSceneIdx);
+  });
+}
+
 function toggleStageMode(forceOpen = null) {
   const overlay = document.getElementById("stage-overlay");
   if (!overlay) return;
   const open = forceOpen === null ? overlay.classList.contains("hidden") : forceOpen;
   overlay.classList.toggle("hidden", !open);
-  const titleEl = document.getElementById("stage-patch-title");
-  if (titleEl) titleEl.textContent = document.getElementById("current-patch-summary")?.textContent || "CubeBaby Studio";
-  document.querySelectorAll("[data-stage-slot]").forEach((b) => {
-    b.classList.toggle("btn-primary", b.dataset.stageSlot === state.targetSlot);
-  });
+  if (open) renderStageModeState();
 }
 
 async function connectWebMidiController() {
@@ -3702,6 +3749,16 @@ function initV18Features() {
   document.getElementById("btn-webmidi-connect")?.addEventListener("click", connectWebMidiController);
   document.getElementById("btn-stage-tap")?.addEventListener("click", handleTapTempo);
   document.getElementById("btn-stage-looper")?.addEventListener("click", toggleLooperRec);
+  document.getElementById("btn-stage-metro")?.addEventListener("click", toggleMetronome);
+  document.getElementById("btn-stage-tuner-toggle")?.addEventListener("click", toggleTunerAudio);
+  document.querySelectorAll("[data-stage-fs]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.stageFs;
+      state.patch[k] = !state.patch[k];
+      syncUIWithPatch();
+      pushLiveParamIfEnabled(k, state.patch[k]);
+    });
+  });
   document.querySelectorAll("[data-stage-slot]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelector(`[data-slot="${btn.dataset.stageSlot}"]`)?.click();

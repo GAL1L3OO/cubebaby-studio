@@ -1134,46 +1134,136 @@
     </section>
   </main>
 
-  <!-- Fullscreen Stage Mode Overlay -->
+  <!-- Fullscreen Stage Mode Overlay (Pro Floorboard Layout) -->
   <div id="stage-overlay" class="stage-overlay hidden">
-    <div class="stage-topbar">
-      <div>
-        <h2 style="margin:0;font-size:20px">MODO PALCO • CUBEBABY STUDIO</h2>
-        <span id="stage-patch-title" class="hint">Carregando...</span>
+    <div class="stage-shell">
+      <header class="stage-hero">
+        <div class="stage-hero-left">
+          <div id="stage-slot-badge" class="stage-slot-badge">SLOT A</div>
+          <div>
+            <div class="stage-kicker">MODO PALCO • CUVAVE / M-VAVE CUBE BABY</div>
+            <h2 id="stage-patch-title" class="stage-hero-title">Carregando...</h2>
+            <div id="stage-params-strip" class="stage-params-strip"></div>
+          </div>
+        </div>
+        <div class="stage-hero-actions">
+          <span id="stage-usb-badge" class="mono-tag">USB: --</span>
+          <button id="btn-stage-tuner-toggle" type="button" class="btn btn-ghost btn-sm">Ligar Afinador</button>
+          <button id="btn-stage-close" type="button" class="btn btn-danger btn-sm">Sair (ESC / F)</button>
+        </div>
+      </header>
+
+      <!-- Live Hardware Footswitches (C / B / A) -->
+      <section class="stage-section">
+        <div class="stage-section-head">
+          <span class="stage-label">MÓDULOS DA CUBE BABY (CLIQUE PARA LIGAR / BYPASS)</span>
+          <span class="hint">Sincroniza em tempo real quando USB Live Sync está ativo</span>
+        </div>
+        <div class="stage-footswitch-row">
+          <button type="button" class="stage-stomp-pad active" id="stage-fs-c" data-stage-fs="footswitch_c_preamp">
+            <span class="stage-stomp-led"></span>
+            <span class="stage-stomp-title">PREAMP / DRIVE</span>
+            <span class="stage-stomp-sub" id="stage-fs-c-sub">TYPE • GAIN</span>
+            <span class="stage-key-pill">FOOT C</span>
+          </button>
+          <button type="button" class="stage-stomp-pad active" id="stage-fs-b" data-stage-fs="footswitch_b_mod_delay">
+            <span class="stage-stomp-led"></span>
+            <span class="stage-stomp-title">MODULAÇÃO &amp; DELAY</span>
+            <span class="stage-stomp-sub" id="stage-fs-b-sub">MOD • DELAY</span>
+            <span class="stage-key-pill">FOOT B</span>
+          </button>
+          <button type="button" class="stage-stomp-pad active" id="stage-fs-a" data-stage-fs="footswitch_a_reverb_ir">
+            <span class="stage-stomp-led"></span>
+            <span class="stage-stomp-title">REVERB &amp; IR CAB</span>
+            <span class="stage-stomp-sub" id="stage-fs-a-sub">REV • IR</span>
+            <span class="stage-key-pill">FOOT A</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Lower Split: Presets/Scenes on Left, Tuner & Rhythm on Right -->
+      <div class="stage-lower-grid">
+        <div class="stage-col">
+          <section class="stage-card">
+            <div class="stage-label">SLOTS FÍSICOS DA FLASH</div>
+            <div class="stage-pad-grid cols-3">
+              <button type="button" class="stage-pad-btn" data-stage-slot="A">
+                <span class="stage-pad-main">SLOT A</span>
+                <span class="stage-key-pill">Tecla A</span>
+              </button>
+              <button type="button" class="stage-pad-btn" data-stage-slot="B">
+                <span class="stage-pad-main">SLOT B</span>
+                <span class="stage-key-pill">Tecla B</span>
+              </button>
+              <button type="button" class="stage-pad-btn" data-stage-slot="C">
+                <span class="stage-pad-main">SLOT C</span>
+                <span class="stage-key-pill">Tecla C</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="stage-card">
+            <div class="stage-label">CENAS AO VIVO (TROCA INSTANTÂNEA)</div>
+            <div class="stage-pad-grid cols-4">
+              <button type="button" class="stage-pad-btn" data-stage-scene="0">
+                <span class="stage-pad-main">CENA 1</span>
+                <span class="stage-key-pill">Tecla 1</span>
+              </button>
+              <button type="button" class="stage-pad-btn" data-stage-scene="1">
+                <span class="stage-pad-main">CENA 2</span>
+                <span class="stage-key-pill">Tecla 2</span>
+              </button>
+              <button type="button" class="stage-pad-btn" data-stage-scene="2">
+                <span class="stage-pad-main">CENA 3</span>
+                <span class="stage-key-pill">Tecla 3</span>
+              </button>
+              <button type="button" class="stage-pad-btn" data-stage-scene="3">
+                <span class="stage-pad-main">CENA 4</span>
+                <span class="stage-key-pill">Tecla 4</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div class="stage-col">
+          <section class="stage-card stage-tuner-card">
+            <div class="stage-section-head">
+              <span class="stage-label">AFINADOR CROMÁTICO AO VIVO</span>
+              <span id="stage-cents" class="mono-tag">0 cents</span>
+            </div>
+            <div class="stage-tuner-center">
+              <span id="stage-note" class="stage-note">--</span>
+              <div class="stage-meter-track">
+                <div class="stage-meter-center-mark"></div>
+                <div id="stage-meter-needle" class="stage-meter-needle" style="left:50%"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="stage-card">
+            <div class="stage-section-head">
+              <span class="stage-label">RITMO, LOOPER &amp; METRÔNOMO</span>
+              <span id="stage-bpm" class="mono-tag highlight">120 BPM</span>
+            </div>
+            <div class="stage-pad-grid cols-3">
+              <button id="btn-stage-tap" type="button" class="stage-pad-btn accent-amber">
+                <span class="stage-pad-main">TAP TEMPO</span>
+                <span class="stage-key-pill">Espaço</span>
+              </button>
+              <button id="btn-stage-looper" type="button" class="stage-pad-btn">
+                <span class="stage-pad-main" id="stage-looper-label">LOOPER</span>
+                <span class="stage-key-pill">Tecla L</span>
+              </button>
+              <button id="btn-stage-metro" type="button" class="stage-pad-btn">
+                <span class="stage-pad-main">METRÔNOMO</span>
+                <span class="stage-key-pill">Tecla M</span>
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
-      <button id="btn-stage-close" type="button" class="btn btn-danger btn-sm">Sair do Palco (ESC / F)</button>
     </div>
-    <div class="stage-grid">
-      <div class="stage-card">
-        <div class="stage-label">SLOTS FÍSICOS</div>
-        <div class="stage-btn-row">
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-slot="A">SLOT A</button>
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-slot="B">SLOT B</button>
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-slot="C">SLOT C</button>
-        </div>
-      </div>
-      <div class="stage-card">
-        <div class="stage-label">CENAS AO VIVO</div>
-        <div class="stage-btn-row">
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-scene="0">CENA 1</button>
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-scene="1">CENA 2</button>
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-scene="2">CENA 3</button>
-          <button type="button" class="btn btn-ghost stage-big-btn" data-stage-scene="3">CENA 4</button>
-        </div>
-      </div>
-      <div class="stage-card">
-        <div class="stage-label">AFINADOR &amp; RITMO</div>
-        <div class="stage-tuner-readout">
-          <span id="stage-note" class="stage-note">--</span>
-          <span id="stage-cents" class="mono-tag">0 cents</span>
-          <span id="stage-bpm" class="mono-tag highlight">120 BPM</span>
-        </div>
-        <div class="stage-btn-row">
-          <button id="btn-stage-tap" type="button" class="btn btn-primary stage-big-btn">TAP TEMPO (ESPAÇO)</button>
-          <button id="btn-stage-looper" type="button" class="btn btn-ghost stage-big-btn">LOOPER REC/PLAY (L)</button>
-        </div>
-      </div>
-    </div>
+  </div>
   </div>
 
   <!-- Modal Salvar / Editar Preset -->
