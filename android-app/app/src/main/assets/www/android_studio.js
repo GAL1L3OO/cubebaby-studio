@@ -1,48 +1,58 @@
-/* CubeBaby Studio Android — Direct Native USB-OTG Controller (Zero PC Bloat) */
+/* CubeBaby Studio Android — Stitch UI + Native USB-OTG SysEx Controller */
 (function () {
   const native = window.AndroidCubeBaby || null;
 
   const PREAMPS = [
-    "1. US Clean (Fender Twin)",
-    "2. US Crunch (Fender Tweed)",
-    "3. UK Clean (Vox AC30)",
-    "4. UK Crunch (Marshall JCM)",
-    "5. Coral OD (Marshall Plexi)",
-    "6. US High Gain (Mesa Recto)",
-    "7. UK High Gain (Marshall JVM)",
-    "8. 5150 Metal (Peavey 5150)",
-    "9. Lead Solo (Soldano/Bogner)",
+    "01 · US Clean (Fender Twin)",
+    "02 · US Crunch (Fender Tweed)",
+    "03 · UK Clean (Vox AC30)",
+    "04 · UK Crunch (Marshall JCM)",
+    "05 · Coral OD (Marshall Plexi)",
+    "06 · US High Gain (Mesa Recto)",
+    "07 · UK High Gain (Marshall JVM)",
+    "08 · 5150 Metal (Peavey 5150)",
+    "09 · Lead Solo (Soldano/Bogner)",
+  ];
+
+  const PREAMP_SHORT = [
+    "US Clean", "US Crunch", "UK Clean", "UK Crunch",
+    "Coral OD", "US HiGain", "UK HiGain", "5150 Metal", "Lead Solo",
   ];
 
   const IR_CABS = [
-    "1. IR OFF (Direct)",
-    "2. Fender 1x12 Twin",
-    "3. Marshall 1960AV 4x12",
-    "4. Mesa Boogie 4x12 Recto",
-    "5. Vox 2x12 Alnico",
-    "6. Bogner 4x12 V30",
-    "7. Orange 4x12 PPC",
-    "8. Engl 4x12 Pro",
-    "9. Custom Slot 9",
+    "01 · IR OFF (Direct)",
+    "02 · Fender 1x12 Twin",
+    "03 · Marshall 1960AV 4x12",
+    "04 · Mesa Boogie 4x12 Recto",
+    "05 · Vox 2x12 Alnico",
+    "06 · Bogner 4x12 V30",
+    "07 · Orange 4x12 PPC",
+    "08 · Engl 4x12 Pro",
+    "09 · Custom Slot 9",
+  ];
+
+  const IR_SHORT = [
+    "IR OFF", "1x12 Twin", "4x12 1960AV", "4x12 Recto",
+    "2x12 Alnico", "4x12 V30", "4x12 PPC", "4x12 Pro", "Custom 9",
   ];
 
   const KNOBS = {
     type_slot: { label: "TYPE", min: 1, max: 9, step: 1, def: 5 },
-    gain: { label: "GAIN", min: 0, max: 100, step: 1, def: 60 },
+    gain: { label: "GAIN", min: 0, max: 100, step: 1, def: 65 },
     tone: { label: "TONE", min: 0, max: 100, step: 1, def: 55 },
     mod: { label: "MOD", min: 0, max: 100, step: 1, def: 50 },
     delay_time: { label: "TIME", min: 0, max: 100, step: 1, def: 42 },
-    delay_fb: { label: "FB", min: 0, max: 100, step: 1, def: 28 },
-    delay_mix: { label: "MIX", min: 0, max: 100, step: 1, def: 20 },
-    reverb: { label: "REVERB", min: 0, max: 100, step: 1, def: 30 },
+    delay_fb: { label: "FB", min: 0, max: 100, step: 1, def: 30 },
+    delay_mix: { label: "MIX", min: 0, max: 100, step: 1, def: 24 },
+    reverb: { label: "REVERB", min: 0, max: 100, step: 1, def: 28 },
     ir_cab_slot: { label: "IR CAB", min: 1, max: 9, step: 1, def: 3 },
-    volume: { label: "VOLUME", min: 0, max: 100, step: 1, def: 75 },
+    volume: { label: "VOLUME", min: 0, max: 100, step: 1, def: 78 },
   };
 
-  const DEFAULT_PATCH = () => ({
-    type_slot: 5, gain: 60, tone: 55, mod: 50,
-    delay_time: 42, delay_fb: 28, delay_mix: 20,
-    reverb: 30, ir_cab_slot: 3, volume: 75,
+  const DEFAULT_PATCH = (typeSlot = 5, gain = 65, irCab = 3) => ({
+    type_slot: typeSlot, gain, tone: 55, mod: 50,
+    delay_time: 42, delay_fb: 30, delay_mix: 24,
+    reverb: 28, ir_cab_slot: irCab, volume: 78,
     footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true,
   });
 
@@ -51,13 +61,18 @@
     liveSync: true,
     usbConnected: false,
     usbLabel: "Desconectada",
-    slots: { A: DEFAULT_PATCH(), B: DEFAULT_PATCH(), C: DEFAULT_PATCH() },
-    patch: DEFAULT_PATCH(),
+    slots: {
+      A: DEFAULT_PATCH(5, 68, 3),
+      B: DEFAULT_PATCH(1, 24, 2),
+      C: DEFAULT_PATCH(8, 84, 4),
+    },
+    patch: DEFAULT_PATCH(5, 68, 3),
     builtinPresets: [],
-    lastAiResult: null,
-    bpm: 120,
-    tapTimes: [],
-    metroTimer: null,
+    lastAiResult: {
+      name: "Rock Clássico Plexi",
+      patch: DEFAULT_PATCH(5, 70, 3),
+      explanation: "Timbre calibrado para a cadeia real da Cube Baby. Toque em Aplicar no Pedal para enviar via USB-OTG.",
+    },
     audioCtx: null,
     tunerRunning: false,
     tunerStream: null,
@@ -71,19 +86,20 @@
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
   }
 
   function modLabel(v) {
-    if (v <= 43) return `Chorus ${Math.max(5, Math.round(((43 - v) / 43) * 100))}%`;
-    if (v >= 57) return `Phaser ${Math.max(5, Math.round(((v - 57) / 43) * 100))}%`;
+    if (v <= 43) return `CH ${Math.max(5, Math.round(((43 - v) / 43) * 100))}%`;
+    if (v >= 57) return `PH ${Math.max(5, Math.round(((v - 57) / 43) * 100))}%`;
     return "OFF";
   }
 
   function knobText(k, v) {
-    if (k === "type_slot") return `Amp ${v}`;
-    if (k === "ir_cab_slot") return v === 1 ? "OFF" : `IR ${v}`;
+    if (k === "type_slot") return String(v).padStart(2, "0");
+    if (k === "ir_cab_slot") return v === 1 ? "OFF" : String(v).padStart(2, "0");
     if (k === "mod") return modLabel(v);
+    if (k === "delay_time") return `${Math.round(60 + (v / 100) * 740)}ms`;
     if ((k === "delay_mix" || k === "reverb") && v === 0) return "OFF";
     return `${v}%`;
   }
@@ -99,28 +115,22 @@
     return false;
   }
 
-  function knobSVG(k, v) {
+  function knobMarkup(k, v) {
     const m = KNOBS[k];
     const ratio = (v - m.min) / (m.max - m.min);
-    const angle = -140 + ratio * 280;
+    const angle = -135 + ratio * 270;
     const lit = isLit(k);
-    const r = 30;
-    const circ = 2 * Math.PI * r;
-    const span = circ * (280 / 360);
-    const fill = Math.max(0, Math.min(span, span * ratio));
-    const color = lit ? (k === "mod" ? "#55C78A" : "#E69A43") : "#4A5260";
+    const arcMax = 122.5;
+    const arcFill = Math.max(0, Math.min(arcMax, arcMax * ratio));
+    const strokeColor = lit ? "#E69A43" : "#4A5260";
     return `
-      <svg viewBox="0 0 74 74" width="74" height="74" aria-hidden="true">
-        <circle cx="37" cy="37" r="${r}" fill="none" stroke="#2B3038" stroke-width="3.2"
-          stroke-dasharray="${span.toFixed(1)} ${circ.toFixed(1)}" stroke-linecap="round" transform="rotate(130 37 37)"/>
-        <circle cx="37" cy="37" r="${r}" fill="none" stroke="${color}" stroke-width="3.4"
-          stroke-dasharray="${fill.toFixed(1)} ${circ.toFixed(1)}" stroke-linecap="round" transform="rotate(130 37 37)"/>
-        <circle cx="37" cy="37" r="22.5" fill="#252930" stroke="#3F4652" stroke-width="1.3"/>
-        <circle cx="37" cy="37" r="19" fill="#17191D"/>
-        <g transform="rotate(${angle} 37 37)">
-          <line x1="37" y1="37" x2="37" y2="18.5" stroke="${lit ? color : "#9299A3"}" stroke-width="3" stroke-linecap="round"/>
-        </g>
-      </svg>`;
+      <svg class="knob-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="26" fill="none" stroke="#30353D" stroke-width="4" stroke-dasharray="${arcMax} 163.4" stroke-linecap="round"></circle>
+        <circle cx="32" cy="32" r="26" fill="none" stroke="${strokeColor}" stroke-width="4" stroke-dasharray="${arcFill.toFixed(1)} 163.4" stroke-linecap="round"></circle>
+      </svg>
+      <div class="knob-cap" style="transform: rotate(${angle.toFixed(1)}deg);">
+        <span class="knob-pointer ${lit ? "" : "dim"}"></span>
+      </div>`;
   }
 
   /* ==================== LIVE USB-OTG SYSEX ==================== */
@@ -135,15 +145,20 @@
     }, 30);
   }
 
-  function applyPatchLive(patchObj) {
+  function applyPatchLive(patchObj, targetSlot = state.slot) {
+    state.slot = targetSlot;
     state.patch = { ...DEFAULT_PATCH(), ...patchObj };
     state.slots[state.slot] = { ...state.patch };
     renderPedal();
+    renderPresets();
     if (native && state.usbConnected) {
       try {
         const res = JSON.parse(native.applyPatchLiveJson(state.slot, JSON.stringify(state.patch)));
         if (res.ok) toast(`Timbre enviado ao vivo para Slot ${state.slot}`);
+        else toast(res.error || "Falha ao enviar timbre via OTG");
       } catch (_) {}
+    } else {
+      toast(`Timbre carregado no Slot ${state.slot}`);
     }
   }
 
@@ -156,19 +171,23 @@
       state.usbLabel = st.primary_device?.name || (state.usbConnected ? "Cube Baby OTG" : "Desconectada");
       const chip = document.getElementById("btn-usb-status");
       const lbl = document.getElementById("usb-chip-label");
+      const sub = document.getElementById("brand-sub-label");
       if (chip && lbl) {
         chip.classList.toggle("online", state.usbConnected);
         chip.classList.toggle("offline", !state.usbConnected);
-        lbl.textContent = state.usbConnected ? "Conectada" : "Desconectada";
+        lbl.textContent = state.usbConnected ? "USB-OTG" : "OFFLINE";
+      }
+      if (sub) {
+        sub.textContent = state.usbConnected ? "M-VAVE · CONECTADA" : "M-VAVE · USB-OTG";
       }
       const diagInfo = document.getElementById("diag-device-info");
       const diagLogs = document.getElementById("diag-logs");
-      if (diagInfo) diagInfo.textContent = `${state.usbConnected ? "CONECTADA" : "DESCONECTADA"} • ${state.usbLabel}`;
+      if (diagInfo) diagInfo.textContent = `${state.usbConnected ? "CONECTADA" : "DESCONECTADA"} · ${state.usbLabel}`;
       if (diagLogs && Array.isArray(st.troubleshooting)) {
         diagLogs.textContent = st.troubleshooting.length ? st.troubleshooting.join("\n") : "Sem logs USB ainda.";
       }
       if (state.usbConnected && !wasConn && autoRead) {
-        setTimeout(() => readFromPedal(true), 350);
+        setTimeout(() => readFromPedal(true), 400);
       }
     } catch (_) {}
   }
@@ -183,6 +202,7 @@
         });
         state.patch = { ...state.slots[state.slot] };
         renderPedal();
+        renderPresets();
         toast("Slots A, B e C lidos da Cube Baby!");
       } else if (!silent) {
         toast(res.error || "Sem resposta da Cube Baby");
@@ -192,18 +212,18 @@
     }
   }
 
-  function saveToFlash() {
+  function saveToFlash(slotOverride = state.slot, patchOverride = state.patch) {
     if (!native) { toast("Disponível apenas no APK Android"); return; }
     try {
-      const res = JSON.parse(native.writeSinglePresetJson(state.slot, JSON.stringify(state.patch)));
-      if (res.ok) toast(`Gravado na Flash da Cube Baby (Slot ${state.slot})!`);
+      const res = JSON.parse(native.writeSinglePresetJson(slotOverride, JSON.stringify(patchOverride)));
+      if (res.ok) toast(`Gravado na Flash da Cube Baby (Slot ${slotOverride})!`);
       else toast(res.error || "Falha ao gravar na Flash");
     } catch (_) {
       toast("Erro ao gravar na Flash");
     }
   }
 
-  /* ==================== RENDER PEDAL & KNOB INTERACTION ==================== */
+  /* ==================== RENDER PEDAL & STAGE ==================== */
   function setKnob(key, raw) {
     const m = KNOBS[key];
     const v = Math.max(m.min, Math.min(m.max, Math.round(raw / m.step) * m.step));
@@ -221,14 +241,14 @@
       const v = p[k];
       const existing = slotEl.querySelector(".knob-touch");
       if (existing) {
-        existing.innerHTML = knobSVG(k, v);
+        existing.innerHTML = knobMarkup(k, v);
         slotEl.querySelector(".knob-val").textContent = knobText(k, v);
         return;
       }
       slotEl.innerHTML = `
-        <div class="knob-touch" data-drag="${k}">${knobSVG(k, v)}</div>
-        <div class="knob-lbl">${KNOBS[k].label}</div>
-        <div class="knob-val">${knobText(k, v)}</div>
+        <div class="knob-touch" data-drag="${k}">${knobMarkup(k, v)}</div>
+        <span class="knob-lbl">${KNOBS[k].label}</span>
+        <span class="knob-val">${knobText(k, v)}</span>
       `;
       const touch = slotEl.querySelector(".knob-touch");
       let lastTap = 0;
@@ -267,29 +287,62 @@
     if (selP) selP.value = String(p.type_slot);
     if (selI) selI.value = String(p.ir_cab_slot);
 
-    const modBadge = document.getElementById("mod-mode-badge");
-    if (modBadge) modBadge.textContent = `MOD: ${modLabel(p.mod)}`;
-
-    document.getElementById("card-preamp")?.classList.toggle("bypassed", !p.footswitch_c_preamp);
-    document.getElementById("card-mod")?.classList.toggle("bypassed", !p.footswitch_b_mod_delay);
-    document.getElementById("card-rev")?.classList.toggle("bypassed", !p.footswitch_a_reverb_ir);
-
-    document.querySelectorAll("[data-sw]").forEach((btn) => {
-      btn.classList.toggle("active", !!p[btn.dataset.sw]);
+    // Slot buttons
+    ["A", "B", "C"].forEach((s) => {
+      const subEl = document.getElementById(`slot-sub-${s}`);
+      if (subEl) subEl.textContent = PREAMP_SHORT[(state.slots[s].type_slot || 1) - 1] || "Amp";
     });
-
     document.querySelectorAll("[data-slot]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.slot === state.slot);
     });
 
-    const title = `${PREAMPS[p.type_slot - 1]?.replace(/^\d+\.\s*/, "") || "Amp"} • ${IR_CABS[p.ir_cab_slot - 1]?.replace(/^\d+\.\s*/, "") || "IR"}`;
-    const b1 = document.getElementById("tone-summary-title");
-    const b2 = document.getElementById("stage-fs-title");
-    if (b1) b1.textContent = title;
-    if (b2) b2.textContent = title;
+    // Signal chain LEDs
+    const setChain = (id, on, cls) => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.classList.toggle("off", !on);
+      const led = node.querySelector(".chain-led");
+      if (led) {
+        led.className = "chain-led" + (on ? ` ${cls}` : "");
+      }
+    };
+    setChain("chain-pre", p.footswitch_c_preamp, "active-green");
+    setChain("chain-mod", p.footswitch_b_mod_delay && modLabel(p.mod) !== "OFF", "active-green");
+    setChain("chain-dly", p.footswitch_b_mod_delay && p.delay_mix > 0, "active-amber");
+    setChain("chain-ir", p.footswitch_a_reverb_ir && p.ir_cab_slot > 1, "active-green");
+
+    // Card bypass state
+    document.getElementById("card-preamp")?.classList.toggle("bypassed", !p.footswitch_c_preamp);
+    document.getElementById("card-mod")?.classList.toggle("bypassed", !p.footswitch_b_mod_delay);
+    document.getElementById("card-rev")?.classList.toggle("bypassed", !p.footswitch_a_reverb_ir);
+
+    // Footswitches (both Pedal & Palco)
+    document.querySelectorAll("[data-sw]").forEach((btn) => {
+      const on = !!p[btn.dataset.sw];
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-checked", String(on));
+      btn.setAttribute("aria-pressed", String(on));
+      const st = btn.querySelector(".foot-state");
+      if (st) st.textContent = on ? "ON" : "OFF";
+    });
+
+    // Stage summaries
+    const ampShort = PREAMP_SHORT[p.type_slot - 1] || "Amp";
+    const irShort = IR_SHORT[p.ir_cab_slot - 1] || "IR";
+    const dlyMs = Math.round(60 + (p.delay_time / 100) * 740);
+    const stTitle = document.getElementById("stage-preset-title");
+    const stVol = document.getElementById("stage-vol-readout");
+    if (stTitle) stTitle.textContent = `SLOT ${state.slot} · ${ampShort}`;
+    if (stVol) stVol.textContent = `VOL ${p.volume}%`;
+    const sA = document.getElementById("stage-sub-A");
+    const sB = document.getElementById("stage-sub-B");
+    const sC = document.getElementById("stage-sub-C");
+    if (sA) sA.textContent = `Reverb ${p.reverb}% + ${irShort}`;
+    if (sB) sB.textContent = `Mod ${modLabel(p.mod)} · Delay ${dlyMs}ms`;
+    if (sC) sC.textContent = `Preamp · ${ampShort} (Gain ${p.gain}%)`;
   }
 
-  /* ==================== TUNER & METRONOME ==================== */
+  /* ==================== 11-LED CHROMATIC TUNER ==================== */
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   function autoCorrelate(buf, sr) {
     let rms = 0;
@@ -304,6 +357,22 @@
     return bestOff > 0 ? sr / bestOff : -1;
   }
 
+  function updateTunerLeds(cents) {
+    const leds = document.querySelectorAll("#tuner-leds .tled");
+    leds.forEach((l) => { l.classList.remove("lit-amber", "lit-green", "lit-red"); });
+    if (cents === null) return;
+    const clamped = Math.max(-50, Math.min(50, cents));
+    const idx = Math.round(((clamped + 50) / 100) * 10);
+    const ok = Math.abs(clamped) <= 5;
+    if (ok) {
+      leds[5]?.classList.add("lit-green");
+    } else if (idx >= 3 && idx <= 7) {
+      leds[idx]?.classList.add("lit-amber");
+    } else {
+      leds[idx]?.classList.add("lit-red");
+    }
+  }
+
   async function toggleTuner() {
     const btn = document.getElementById("btn-tuner-toggle");
     if (state.tunerRunning) {
@@ -311,9 +380,14 @@
       cancelAnimationFrame(state.tunerRaf);
       state.tunerStream?.getTracks().forEach((t) => t.stop());
       state.tunerStream = null;
-      btn.textContent = "Iniciar Afinador";
+      btn.textContent = "ATIVAR";
+      btn.classList.remove("active");
       document.getElementById("tuner-note").textContent = "--";
-      document.getElementById("tuner-freq").textContent = "Afinador desligado";
+      document.getElementById("tuner-note").classList.remove("in-tune");
+      document.getElementById("tuner-cents").textContent = "Afinador desligado";
+      document.getElementById("tuner-cents").classList.remove("in-tune");
+      document.getElementById("tuner-freq").textContent = "440 Hz";
+      updateTunerLeds(null);
       return;
     }
     try {
@@ -328,7 +402,9 @@
       const buf = new Float32Array(an.fftSize);
       state.tunerStream = stream;
       state.tunerRunning = true;
-      btn.textContent = "Parar Afinador";
+      btn.textContent = "PARAR";
+      btn.classList.add("active");
+      document.getElementById("tuner-cents").textContent = "Toque uma corda...";
 
       const tick = () => {
         if (!state.tunerRunning) return;
@@ -339,15 +415,16 @@
           const nearest = Math.round(midi);
           const cents = Math.round((midi - nearest) * 100);
           const note = NOTE_NAMES[((nearest % 12) + 12) % 12];
+          const octave = Math.floor(nearest / 12) - 1;
           const ok = Math.abs(cents) <= 5;
           const nEl = document.getElementById("tuner-note");
-          const ndEl = document.getElementById("tuner-needle");
-          nEl.textContent = note;
+          const cEl = document.getElementById("tuner-cents");
+          nEl.textContent = `${note}${octave}`;
           nEl.classList.toggle("in-tune", ok);
+          cEl.textContent = ok ? "0 ct · AFINADO" : `${cents > 0 ? "+" : ""}${cents} ct`;
+          cEl.classList.toggle("in-tune", ok);
           document.getElementById("tuner-freq").textContent = `${freq.toFixed(1)} Hz`;
-          document.getElementById("tuner-cents").textContent = `${cents > 0 ? "+" : ""}${cents} cents`;
-          ndEl.style.left = `${Math.max(4, Math.min(96, 50 + cents))}%`;
-          ndEl.classList.toggle("in-tune", ok);
+          updateTunerLeds(cents);
         }
         state.tunerRaf = requestAnimationFrame(tick);
       };
@@ -357,76 +434,34 @@
     }
   }
 
-  function handleTapTempo() {
-    const now = performance.now();
-    if (state.tapTimes.length && now - state.tapTimes[state.tapTimes.length - 1] > 2000) state.tapTimes = [];
-    state.tapTimes.push(now);
-    if (state.tapTimes.length > 5) state.tapTimes.shift();
-    if (state.tapTimes.length >= 2) {
-      let sum = 0;
-      for (let i = 1; i < state.tapTimes.length; i++) sum += state.tapTimes[i] - state.tapTimes[i - 1];
-      const avgMs = sum / (state.tapTimes.length - 1);
-      state.bpm = Math.max(40, Math.min(240, Math.round(60000 / avgMs)));
-      document.getElementById("bpm-readout").textContent = `${state.bpm} BPM`;
-      const delayPct = Math.max(5, Math.min(100, Math.round((avgMs / 1000) * 100)));
-      setKnob("delay_time", delayPct);
-      if (state.patch.delay_mix === 0) setKnob("delay_mix", 25);
-    }
-  }
-
-  function toggleMetronome() {
-    const btn = document.getElementById("btn-metro-toggle");
-    if (state.metroTimer) {
-      clearInterval(state.metroTimer);
-      state.metroTimer = null;
-      btn.textContent = "Metrônomo: OFF";
-      return;
-    }
-    const ctx = state.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    state.audioCtx = ctx;
-    let beat = 0;
-    const click = () => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = beat % 4 === 0 ? 1100 : 750;
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(); osc.stop(ctx.currentTime + 0.05);
-      beat++;
-    };
-    click();
-    state.metroTimer = setInterval(click, Math.round(60000 / state.bpm));
-    btn.textContent = "Metrônomo: ON";
-  }
-
   /* ==================== AI TONE ENGINEER ==================== */
   function offlineSmartPatch(prompt) {
     const t = prompt.toLowerCase();
-    if (t.includes("metal") || t.includes("5150") || t.includes("metallica") || t.includes("pesado")) {
-      return { name: "Metal High-Gain 5150", patch: { type_slot: 8, gain: 85, tone: 62, mod: 50, delay_time: 35, delay_fb: 20, delay_mix: 10, reverb: 15, ir_cab_slot: 4, volume: 80, footswitch_c_preamp: true, footswitch_b_mod_delay: false, footswitch_a_reverb_ir: true } };
+    if (t.includes("metal") || t.includes("5150") || t.includes("djent") || t.includes("pesado") || t.includes("recto")) {
+      return { name: "5150 Modern High-Gain", match: "97% MATCH", patch: { type_slot: 8, gain: 85, tone: 62, mod: 50, delay_time: 32, delay_fb: 18, delay_mix: 10, reverb: 12, ir_cab_slot: 4, volume: 80, footswitch_c_preamp: true, footswitch_b_mod_delay: false, footswitch_a_reverb_ir: true } };
     }
-    if (t.includes("worship") || t.includes("clean") || t.includes("limpo") || t.includes("ambiente")) {
-      return { name: "Clean Worship Ambiental", patch: { type_slot: 1, gain: 22, tone: 60, mod: 30, delay_time: 58, delay_fb: 48, delay_mix: 45, reverb: 68, ir_cab_slot: 2, volume: 82, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
+    if (t.includes("worship") || t.includes("ambient") || t.includes("hall") || t.includes("espacial")) {
+      return { name: "Worship Ambient Hall", match: "98% MATCH", patch: { type_slot: 1, gain: 22, tone: 60, mod: 32, delay_time: 58, delay_fb: 48, delay_mix: 46, reverb: 68, ir_cab_slot: 2, volume: 82, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
+    }
+    if (t.includes("neo-soul") || t.includes("clean") || t.includes("limpo") || t.includes("chorus")) {
+      return { name: "Twin Clean Chorus", match: "96% MATCH", patch: { type_slot: 1, gain: 18, tone: 62, mod: 28, delay_time: 36, delay_fb: 20, delay_mix: 16, reverb: 34, ir_cab_slot: 2, volume: 80, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
     }
     if (t.includes("blues") || t.includes("mayer") || t.includes("srv") || t.includes("crunch")) {
-      return { name: "Blues Crunch Quente", patch: { type_slot: 2, gain: 48, tone: 56, mod: 50, delay_time: 38, delay_fb: 22, delay_mix: 15, reverb: 38, ir_cab_slot: 2, volume: 78, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
+      return { name: "Tweed Blues Crunch", match: "95% MATCH", patch: { type_slot: 2, gain: 48, tone: 56, mod: 50, delay_time: 38, delay_fb: 22, delay_mix: 15, reverb: 38, ir_cab_slot: 2, volume: 78, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
     }
-    return { name: "Rock Clássico Plexi", patch: { type_slot: 5, gain: 70, tone: 58, mod: 50, delay_time: 42, delay_fb: 26, delay_mix: 22, reverb: 32, ir_cab_slot: 3, volume: 80, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
+    return { name: "Brit 800 Analog Lead", match: "96% MATCH", patch: { type_slot: 5, gain: 72, tone: 58, mod: 50, delay_time: 46, delay_fb: 40, delay_mix: 26, reverb: 30, ir_cab_slot: 3, volume: 78, footswitch_c_preamp: true, footswitch_b_mod_delay: true, footswitch_a_reverb_ir: true } };
   }
 
   async function generateAiTone() {
     const prompt = document.getElementById("ai-prompt").value.trim();
-    if (!prompt) { toast("Digite uma música, artista ou estilo."); return; }
+    if (!prompt) { toast("Descreva o timbre desejado."); return; }
     const btn = document.getElementById("btn-ai-generate");
+    const origHtml = btn.innerHTML;
     btn.textContent = "Analisando timbre...";
     btn.disabled = true;
 
-    const guitar = document.getElementById("ai-guitar").value;
-    const pickup = document.getElementById("ai-pickup").value;
     const base = offlineSmartPatch(prompt);
-    let explanation = `Timbre ajustado para ${guitar} (${pickup}): ${PREAMPS[base.patch.type_slot - 1]} + ${IR_CABS[base.patch.ir_cab_slot - 1]}.`;
-
+    let explanation = `${PREAMPS[base.patch.type_slot - 1]} + ${IR_CABS[base.patch.ir_cab_slot - 1]}.`;
     try {
       const res = await fetch("https://text.pollinations.ai/openai", {
         method: "POST",
@@ -435,9 +470,9 @@
           model: "openai",
           messages: [{
             role: "user",
-            content: `Você é engenheiro de timbre da pedaleira M-VAVE Cube Baby. Guitarra: ${guitar}, Captador: ${pickup}. Pedido: "${prompt}". Responda em 3 frases curtas em português explicando o timbre ideal.`
-          }]
-        })
+            content: `Você é engenheiro de timbre da pedaleira M-VAVE Cube Baby. Pedido: "${prompt}". Responda em 2 frases curtas e diretas em português explicando o timbre.`,
+          }],
+        }),
       });
       if (res.ok) {
         const d = await res.json();
@@ -445,15 +480,17 @@
       }
     } catch (_) {}
 
-    state.lastAiResult = { name: prompt.slice(0, 36), patch: base.patch, explanation };
-    document.getElementById("ai-res-title").textContent = state.lastAiResult.name.toUpperCase();
+    state.lastAiResult = { name: base.name, patch: base.patch, explanation };
+    const p = base.patch;
+    const dlyMs = Math.round(60 + (p.delay_time / 100) * 740);
+    document.getElementById("ai-res-title").textContent = base.name;
+    document.getElementById("ai-res-match").textContent = base.match;
+    document.getElementById("ai-p-amp").textContent = `${String(p.type_slot).padStart(2, "0")} · ${PREAMP_SHORT[p.type_slot - 1]}`;
+    document.getElementById("ai-p-gain").textContent = `${p.gain}% / ${p.tone}%`;
+    document.getElementById("ai-p-dly").textContent = `${dlyMs}ms · FB ${p.delay_fb}%`;
+    document.getElementById("ai-p-ir").textContent = `${String(p.ir_cab_slot).padStart(2, "0")} · ${IR_SHORT[p.ir_cab_slot - 1]}`;
     document.getElementById("ai-res-text").textContent = explanation;
-    document.getElementById("ai-res-params").innerHTML = [
-      `TYPE ${base.patch.type_slot}`, `GAIN ${base.patch.gain}%`, `TONE ${base.patch.tone}%`,
-      `MOD ${modLabel(base.patch.mod)}`, `DLY ${base.patch.delay_mix}%`, `REV ${base.patch.reverb}%`,
-    ].map((x) => `<div class="ai-param-pill">${x}</div>`).join("");
-    document.getElementById("ai-result-card").classList.remove("hidden");
-    btn.textContent = "GERAR TIMBRE COM IA";
+    btn.innerHTML = origHtml;
     btn.disabled = false;
   }
 
@@ -461,6 +498,7 @@
   function getMyPresets() {
     try { return JSON.parse(localStorage.getItem("cb_android_my_presets") || "[]"); } catch (_) { return []; }
   }
+
   function saveMyPreset(name, patchObj) {
     const list = getMyPresets();
     list.unshift({ id: `p_${Date.now()}`, name, patch: { ...DEFAULT_PATCH(), ...patchObj } });
@@ -469,42 +507,91 @@
     toast(`Preset "${name}" salvo!`);
   }
 
-  function renderPresets() {
-    const q = (document.getElementById("preset-search")?.value || "").toLowerCase();
-    const my = getMyPresets().filter((p) => p.name.toLowerCase().includes(q));
-    const myEl = document.getElementById("my-presets-list");
-    myEl.innerHTML = my.length
-      ? my.map((p) => `
-        <div class="preset-item">
-          <div><div class="preset-item-title">${p.name}</div><div class="preset-item-sub">Amp ${p.patch.type_slot} • Gain ${p.patch.gain}% • IR ${p.patch.ir_cab_slot}</div></div>
-          <div class="preset-item-btns">
-            <button class="primary-btn" data-apply-my="${p.id}" type="button">Aplicar Ao Vivo</button>
-            <button class="sec-btn" data-del-my="${p.id}" type="button">Excluir</button>
-          </div>
-        </div>`).join("")
-      : `<div class="tone-banner-sub">Nenhum preset salvo ainda. Toque em "+ Salvar Atual".</div>`;
+  function patchSummary(p) {
+    const amp = `${String(p.type_slot).padStart(2, "0")} ${PREAMP_SHORT[(p.type_slot || 1) - 1]}`;
+    const dly = `${Math.round(60 + (p.delay_time / 100) * 740)}ms`;
+    const ir = IR_SHORT[(p.ir_cab_slot || 1) - 1];
+    return `${amp} · Delay ${dly} · ${ir}`;
+  }
 
-    myEl.querySelectorAll("[data-apply-my]").forEach((b) => b.addEventListener("click", () => {
-      const found = getMyPresets().find((x) => x.id === b.dataset.applyMy);
-      if (found) applyPatchLive(found.patch);
+  function renderPresets() {
+    const listEl = document.getElementById("presets-list");
+    if (!listEl) return;
+    const my = getMyPresets();
+    const totalCount = 3 + my.length + state.builtinPresets.length;
+    const countSub = document.getElementById("presets-count-sub");
+    if (countSub) countSub.textContent = `${totalCount} TIMBRES NA MEMÓRIA`;
+
+    const hwHtml = ["A", "B", "C"].map((s) => {
+      const sp = state.slots[s];
+      const isAct = state.slot === s;
+      const title = `${PREAMP_SHORT[(sp.type_slot || 1) - 1]} · ${IR_SHORT[(sp.ir_cab_slot || 1) - 1]}`;
+      return `
+        <article class="preset-card ${isAct ? "active" : ""}">
+          <header class="preset-card-head">
+            <h2 class="preset-card-title">${title}</h2>
+            <div class="preset-badges">
+              ${isAct ? `<span class="mono-green">ATIVO</span>` : ""}
+              <span class="${isAct ? "mono-amber" : "mono-muted"}">SLOT ${s}</span>
+            </div>
+          </header>
+          <p class="preset-card-sub">${patchSummary(sp)}</p>
+          <footer class="preset-card-foot">
+            <button type="button" class="btn-elevated" data-save-slot="${s}">${isAct ? "Sobrescrever" : "Salvar aqui"}</button>
+            <button type="button" class="${isAct ? "btn-primary" : "btn-outline-amber"}" data-load-slot="${s}">${isAct ? "Carregado" : "Carregar"}</button>
+          </footer>
+        </article>`;
+    }).join("");
+
+    const myHtml = my.map((item, i) => `
+      <article class="preset-card">
+        <header class="preset-card-head">
+          <h2 class="preset-card-title">${item.name}</h2>
+          <span class="mono-muted">BANCO ${String(i + 1).padStart(2, "0")}</span>
+        </header>
+        <p class="preset-card-sub">${patchSummary(item.patch)}</p>
+        <footer class="preset-card-foot">
+          <button type="button" class="btn-elevated" data-del-my="${item.id}">Excluir</button>
+          <button type="button" class="btn-outline-amber" data-load-my="${item.id}">Carregar</button>
+        </footer>
+      </article>`).join("");
+
+    const biHtml = state.builtinPresets.slice(0, 12).map((item, idx) => `
+      <article class="preset-card">
+        <header class="preset-card-head">
+          <h2 class="preset-card-title">${item.name}</h2>
+          <span class="mono-muted">${item.artist}</span>
+        </header>
+        <p class="preset-card-sub">${patchSummary(item.patch)}</p>
+        <footer class="preset-card-foot">
+          <button type="button" class="btn-outline-amber" data-load-bi="${idx}">Carregar</button>
+        </footer>
+      </article>`).join("");
+
+    listEl.innerHTML = hwHtml + myHtml + biHtml;
+
+    listEl.querySelectorAll("[data-load-slot]").forEach((b) => b.addEventListener("click", () => {
+      const s = b.dataset.loadSlot;
+      applyPatchLive(state.slots[s], s);
     }));
-    myEl.querySelectorAll("[data-del-my]").forEach((b) => b.addEventListener("click", () => {
+    listEl.querySelectorAll("[data-save-slot]").forEach((b) => b.addEventListener("click", () => {
+      const s = b.dataset.saveSlot;
+      state.slots[s] = { ...state.patch };
+      saveToFlash(s, state.slots[s]);
+      renderPedal();
+      renderPresets();
+    }));
+    listEl.querySelectorAll("[data-load-my]").forEach((b) => b.addEventListener("click", () => {
+      const found = getMyPresets().find((x) => x.id === b.dataset.loadMy);
+      if (found) applyPatchLive(found.patch, state.slot);
+    }));
+    listEl.querySelectorAll("[data-del-my]").forEach((b) => b.addEventListener("click", () => {
       localStorage.setItem("cb_android_my_presets", JSON.stringify(getMyPresets().filter((x) => x.id !== b.dataset.delMy)));
       renderPresets();
     }));
-
-    const bi = state.builtinPresets.filter((p) => `${p.name} ${p.artist}`.toLowerCase().includes(q));
-    const biEl = document.getElementById("builtin-presets-list");
-    biEl.innerHTML = bi.map((p, idx) => `
-      <div class="preset-item">
-        <div><div class="preset-item-title">${p.name}</div><div class="preset-item-sub">${p.artist} • Amp ${p.patch.type_slot} • IR ${p.patch.ir_cab_slot}</div></div>
-        <div class="preset-item-btns">
-          <button class="primary-btn" data-apply-bi="${idx}" type="button">Aplicar Ao Vivo</button>
-        </div>
-      </div>`).join("");
-    biEl.querySelectorAll("[data-apply-bi]").forEach((b) => b.addEventListener("click", () => {
-      const item = bi[Number(b.dataset.applyBi)];
-      if (item) applyPatchLive(item.patch);
+    listEl.querySelectorAll("[data-load-bi]").forEach((b) => b.addEventListener("click", () => {
+      const item = state.builtinPresets[Number(b.dataset.loadBi)];
+      if (item) applyPatchLive(item.patch, state.slot);
     }));
   }
 
@@ -537,6 +624,7 @@
         state.slot = btn.dataset.slot;
         state.patch = { ...state.slots[state.slot] };
         renderPedal();
+        renderPresets();
         toast(`Slot ${state.slot} selecionado`);
       });
     });
@@ -555,14 +643,16 @@
     document.getElementById("btn-live-toggle").addEventListener("click", (e) => {
       state.liveSync = !state.liveSync;
       e.currentTarget.classList.toggle("on", state.liveSync);
+      e.currentTarget.setAttribute("aria-checked", String(state.liveSync));
       toast(state.liveSync ? "Controle Ao Vivo ATIVADO" : "Modo Offline (sem enviar USB)");
     });
 
     document.getElementById("btn-read-pedal").addEventListener("click", () => readFromPedal(false));
-    document.getElementById("btn-save-flash").addEventListener("click", saveToFlash);
+    document.getElementById("btn-save-flash").addEventListener("click", () => saveToFlash());
+
     document.getElementById("btn-usb-status").addEventListener("click", () => {
       if (native) native.connectUsb();
-      setTimeout(() => refreshUsbStatus(true), 400);
+      setTimeout(() => refreshUsbStatus(true), 450);
       toast("Verificando Cube Baby USB-OTG...");
     });
 
@@ -571,8 +661,14 @@
       document.getElementById("diag-modal").classList.remove("hidden");
     });
     document.getElementById("btn-close-diag").addEventListener("click", () => document.getElementById("diag-modal").classList.add("hidden"));
-    document.getElementById("btn-diag-reconnect").addEventListener("click", () => { if (native) native.connectUsb(); setTimeout(() => refreshUsbStatus(true), 500); });
-    document.getElementById("btn-diag-read").addEventListener("click", () => { readFromPedal(false); setTimeout(() => refreshUsbStatus(false), 300); });
+    document.getElementById("btn-diag-reconnect").addEventListener("click", () => {
+      if (native) native.connectUsb();
+      setTimeout(() => refreshUsbStatus(true), 500);
+    });
+    document.getElementById("btn-diag-read").addEventListener("click", () => {
+      readFromPedal(false);
+      setTimeout(() => refreshUsbStatus(false), 300);
+    });
 
     document.querySelectorAll(".nav-btn").forEach((b) => {
       b.addEventListener("click", () => {
@@ -584,28 +680,25 @@
     });
 
     document.getElementById("btn-tuner-toggle").addEventListener("click", toggleTuner);
-    document.getElementById("btn-tap-tempo").addEventListener("click", handleTapTempo);
-    document.getElementById("btn-metro-toggle").addEventListener("click", toggleMetronome);
-    document.getElementById("btn-open-fullscreen-stage").addEventListener("click", () => document.getElementById("stage-fullscreen").classList.remove("hidden"));
-    document.getElementById("btn-close-stage").addEventListener("click", () => document.getElementById("stage-fullscreen").classList.add("hidden"));
 
-    document.getElementById("btn-toggle-guitar").addEventListener("click", () => document.getElementById("guitar-config-box").classList.toggle("hidden"));
-    const updGuitarLbl = () => {
-      document.getElementById("guitar-summary-lbl").textContent =
-        `Guitarra: ${document.getElementById("ai-guitar").value} • ${document.getElementById("ai-pickup").value}`;
-    };
-    document.getElementById("ai-guitar").addEventListener("change", updGuitarLbl);
-    document.getElementById("ai-pickup").addEventListener("change", updGuitarLbl);
-    document.querySelectorAll(".chip-btn").forEach((c) => c.addEventListener("click", () => {
-      document.getElementById("ai-prompt").value = c.dataset.prompt;
-    }));
+    document.querySelectorAll(".genre-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".genre-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        document.getElementById("ai-prompt").value = chip.dataset.prompt;
+      });
+    });
+
     document.getElementById("btn-ai-generate").addEventListener("click", generateAiTone);
-    document.getElementById("btn-ai-apply").addEventListener("click", () => { if (state.lastAiResult) applyPatchLive(state.lastAiResult.patch); });
-    document.getElementById("btn-ai-save").addEventListener("click", () => { if (state.lastAiResult) saveMyPreset(state.lastAiResult.name, state.lastAiResult.patch); });
+    document.getElementById("btn-ai-apply").addEventListener("click", () => {
+      if (state.lastAiResult) applyPatchLive(state.lastAiResult.patch, state.slot);
+    });
+    document.getElementById("btn-ai-save").addEventListener("click", () => {
+      if (state.lastAiResult) saveMyPreset(state.lastAiResult.name, state.lastAiResult.patch);
+    });
 
-    document.getElementById("preset-search").addEventListener("input", renderPresets);
     document.getElementById("btn-save-current-preset").addEventListener("click", () => {
-      const name = `${PREAMPS[state.patch.type_slot - 1].replace(/^\d+\.\s*/, "")} (Slot ${state.slot})`;
+      const name = `${PREAMP_SHORT[state.patch.type_slot - 1]} (Slot ${state.slot})`;
       saveMyPreset(name, state.patch);
     });
 

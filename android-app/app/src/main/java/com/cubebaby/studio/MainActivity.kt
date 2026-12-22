@@ -108,7 +108,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        transport.connect()
+        transport.connect(force = false)
     }
 
     override fun onDestroy() {

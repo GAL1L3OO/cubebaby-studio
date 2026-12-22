@@ -1,305 +1,463 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#17191D">
   <title>CubeBaby Studio</title>
-  <meta name="theme-color" content="#101113" />
-  <link rel="stylesheet" href="./android_studio.css" />
+  <link rel="stylesheet" href="./android_studio.css">
 </head>
 <body>
-  <!-- ==================== COMPACT HEADER ==================== -->
-  <header class="app-header">
-    <div class="hdr-brand">
-      <div class="hdr-logo" aria-hidden="true">
-        <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
-          <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" stroke-width="1.8"/>
-          <circle cx="14" cy="12" r="5" stroke="currentColor" stroke-width="1.8"/>
-          <line x1="14" y1="12" x2="17.5" y2="8.5" stroke="#E69A43" stroke-width="2.2" stroke-linecap="round"/>
-          <circle cx="8" cy="21" r="1.5" fill="#E69A43"/>
-          <circle cx="14" cy="21" r="1.5" fill="#E69A43"/>
-          <circle cx="20" cy="21" r="1.5" fill="#E69A43"/>
-        </svg>
-      </div>
-      <div>
-        <div class="hdr-title">CubeBaby Studio</div>
-        <div id="hdr-sub" class="hdr-sub">CONTROLE USB-OTG</div>
-      </div>
-    </div>
+  <div class="app-shell">
 
-    <div class="hdr-actions">
-      <button id="btn-usb-status" class="usb-chip offline" type="button">
-        <span class="dot"></span>
-        <span id="usb-chip-label">Desconectada</span>
-      </button>
-      <button id="btn-open-diag" class="icon-btn" type="button" aria-label="Diagnóstico USB">
-        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-          <circle cx="10" cy="10" r="2.6"/>
-          <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/>
-        </svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- ==================== MAIN VIEWS ==================== -->
-  <main class="app-main">
-    <!-- ========== 1. PEDAL (MAIN SCREEN) ========== -->
-    <section id="view-pedal" class="view active">
-      <!-- Slot & Memory Bar -->
-      <div class="slot-bar">
-        <div class="slot-pills" role="group" aria-label="Slot da Cube Baby">
-          <button class="slot-btn active" data-slot="A" type="button">SLOT A</button>
-          <button class="slot-btn" data-slot="B" type="button">SLOT B</button>
-          <button class="slot-btn" data-slot="C" type="button">SLOT C</button>
+    <!-- Top Hardware Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <rect x="4" y="10" width="2.2" height="4" rx="1"/>
+            <rect x="8.2" y="6" width="2.2" height="12" rx="1"/>
+            <rect x="12.4" y="3" width="2.2" height="18" rx="1"/>
+            <rect x="16.6" y="7" width="2.2" height="10" rx="1"/>
+          </svg>
         </div>
-        <div class="slot-actions">
-          <button id="btn-live-toggle" class="mini-pill on" type="button" title="Enviar mudanças ao vivo para a Cube Baby">
-            <span class="dot"></span> Ao Vivo
+        <div class="brand-text">
+          <span class="brand-title">CubeBaby Studio</span>
+          <span class="brand-sub" id="brand-sub-label">M-VAVE · USB-OTG</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-usb-status" class="usb-chip offline" type="button" title="Reconectar USB-OTG">
+          <span class="led-dot" id="usb-led-dot" aria-hidden="true"></span>
+          <span id="usb-chip-label">USB-OTG</span>
+        </button>
+
+        <button id="btn-open-diag" class="icon-btn" type="button" aria-label="Diagnóstico USB-OTG e Configurações">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="main-content">
+
+      <!-- ==================== VIEW 1: PEDAL ==================== -->
+      <section id="view-pedal" class="view active" aria-label="Controle do Pedal">
+
+        <!-- 3 Slot Buttons: SLOT A / SLOT B / SLOT C -->
+        <div class="slot-grid" role="group" aria-label="Slots de memória">
+          <button type="button" data-slot="A" class="slot-btn active">
+            <div class="slot-btn-top">
+              <span class="slot-btn-title">SLOT A</span>
+              <span class="slot-dot" aria-hidden="true"></span>
+            </div>
+            <span class="slot-btn-sub" id="slot-sub-A">Coral OD</span>
           </button>
-          <button id="btn-read-pedal" class="mini-btn" type="button">Ler</button>
-          <button id="btn-save-flash" class="mini-btn accent" type="button">Salvar Flash</button>
-        </div>
-      </div>
 
-      <!-- Active Tone Summary -->
-      <div class="tone-banner">
-        <div id="tone-summary-title" class="tone-banner-title">Coral OD • Marshall 1960AV</div>
-        <div class="tone-banner-sub">Arraste os knobs verticalmente • Toque duplo para resetar</div>
-      </div>
+          <button type="button" data-slot="B" class="slot-btn">
+            <div class="slot-btn-top">
+              <span class="slot-btn-title">SLOT B</span>
+              <span class="slot-dot" aria-hidden="true"></span>
+            </div>
+            <span class="slot-btn-sub" id="slot-sub-B">US Clean</span>
+          </button>
 
-      <!-- Group C: PREAMP -->
-      <div id="card-preamp" class="hw-card">
-        <div class="hw-card-head">
-          <span class="hw-card-title">PREAMP</span>
-          <span class="hw-tag">FOOT C</span>
+          <button type="button" data-slot="C" class="slot-btn">
+            <div class="slot-btn-top">
+              <span class="slot-btn-title">SLOT C</span>
+              <span class="slot-dot" aria-hidden="true"></span>
+            </div>
+            <span class="slot-btn-sub" id="slot-sub-C">5150 Metal</span>
+          </button>
         </div>
-        <select id="sel-preamp" class="hw-select" aria-label="Modelo de Preamp"></select>
-        <div class="knobs-grid cols-3">
-          <div class="knob-slot" data-knob="type_slot"></div>
-          <div class="knob-slot" data-knob="gain"></div>
-          <div class="knob-slot" data-knob="tone"></div>
-        </div>
-      </div>
 
-      <!-- Group B: MOD + DELAY -->
-      <div id="card-mod" class="hw-card">
-        <div class="hw-card-head">
-          <span class="hw-card-title">MOD &amp; DELAY</span>
-          <span id="mod-mode-badge" class="hw-tag">MOD: OFF</span>
-        </div>
-        <div class="knobs-grid cols-2">
-          <div class="knob-slot" data-knob="mod"></div>
-          <div class="knob-slot" data-knob="delay_time"></div>
-          <div class="knob-slot" data-knob="delay_fb"></div>
-          <div class="knob-slot" data-knob="delay_mix"></div>
-        </div>
-      </div>
+        <!-- Quick Action Bar: Ao Vivo LED toggle, Ler, Salvar Flash -->
+        <div class="action-bar" aria-label="Ações rápidas">
+          <button id="btn-live-toggle" type="button" role="switch" aria-checked="true" class="live-toggle on">
+            <span class="led-dot" id="ao-vivo-led" aria-hidden="true"></span>
+            <span>Ao Vivo</span>
+          </button>
 
-      <!-- Group A: REVERB + IR CAB + MASTER -->
-      <div id="card-rev" class="hw-card">
-        <div class="hw-card-head">
-          <span class="hw-card-title">REVERB, IR CAB &amp; MASTER</span>
-          <span class="hw-tag">FOOT A</span>
-        </div>
-        <select id="sel-ir" class="hw-select" aria-label="Gabinete IR CAB"></select>
-        <div class="knobs-grid cols-3">
-          <div class="knob-slot" data-knob="reverb"></div>
-          <div class="knob-slot" data-knob="ir_cab_slot"></div>
-          <div class="knob-slot" data-knob="volume"></div>
-        </div>
-      </div>
+          <div class="action-bar-right">
+            <button id="btn-read-pedal" type="button" class="btn-elevated">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="icon-amber" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Ler</span>
+            </button>
 
-      <!-- 3 Physical Footswitches -->
-      <div class="fs-row">
-        <button id="fs-c" class="fs-btn active" data-sw="footswitch_c_preamp" type="button">
-          <span class="fs-led"></span>
-          <span class="fs-cap">C</span>
-          <span class="fs-lbl">PREAMP</span>
-        </button>
-        <button id="fs-b" class="fs-btn active" data-sw="footswitch_b_mod_delay" type="button">
-          <span class="fs-led"></span>
-          <span class="fs-cap">B</span>
-          <span class="fs-lbl">MOD + DLY</span>
-        </button>
-        <button id="fs-a" class="fs-btn active" data-sw="footswitch_a_reverb_ir" type="button">
-          <span class="fs-led"></span>
-          <span class="fs-cap">A</span>
-          <span class="fs-lbl">REV + IR</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- ========== 2. PALCO & AFINADOR ========== -->
-    <section id="view-stage" class="view">
-      <div class="hw-card tuner-card">
-        <div class="hw-card-head">
-          <span class="hw-card-title">AFINADOR CROMÁTICO</span>
-          <span id="tuner-cents" class="hw-tag">0 cents</span>
-        </div>
-        <div class="tuner-display">
-          <div id="tuner-note" class="tuner-note">--</div>
-          <div id="tuner-freq" class="tuner-freq">Toque em Iniciar</div>
-          <div class="tuner-meter">
-            <div class="tuner-center"></div>
-            <div id="tuner-needle" class="tuner-needle" style="left:50%"></div>
+            <button id="btn-save-flash" type="button" class="btn-primary">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              <span>Salvar Flash</span>
+            </button>
           </div>
         </div>
-        <button id="btn-tuner-toggle" class="primary-btn full" type="button">Iniciar Afinador</button>
-      </div>
 
-      <div class="hw-card">
-        <div class="hw-card-head">
-          <span class="hw-card-title">TAP TEMPO &amp; METRÔNOMO</span>
-          <span id="bpm-readout" class="hw-tag accent">120 BPM</span>
+        <!-- Signal Chain Card -->
+        <div class="chain-card" aria-label="Cadeia de sinal">
+          <div class="chain-head">
+            <span class="chain-title">CADEIA DE SINAL</span>
+            <span class="chain-spec">44.1 kHz · 24-bit</span>
+          </div>
+          <div class="chain-strip">
+            <div class="chain-node" id="chain-pre">
+              <span class="chain-led active-green" aria-hidden="true"></span>
+              <span>PRE</span>
+            </div>
+            <div class="chain-node" id="chain-mod">
+              <span class="chain-led" aria-hidden="true"></span>
+              <span>MOD</span>
+            </div>
+            <div class="chain-node" id="chain-dly">
+              <span class="chain-led active-amber" aria-hidden="true"></span>
+              <span>DLY</span>
+            </div>
+            <div class="chain-node" id="chain-ir">
+              <span class="chain-led active-green" aria-hidden="true"></span>
+              <span>IR</span>
+            </div>
+          </div>
         </div>
-        <div class="btn-row-2">
-          <button id="btn-tap-tempo" class="sec-btn" type="button">TAP TEMPO</button>
-          <button id="btn-metro-toggle" class="sec-btn" type="button">Metrônomo: OFF</button>
+
+        <!-- Block 1: PREAMP -->
+        <article id="card-preamp" class="hw-card">
+          <header class="hw-card-head">
+            <div class="hw-card-title-row">
+              <span class="amber-dot" aria-hidden="true"></span>
+              <h2 class="hw-card-title">PREAMP</h2>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-sw="footswitch_c_preamp" class="foot-toggle active">
+              <span class="led-dot" aria-hidden="true"></span>
+              <span>FOOT C</span>
+            </button>
+          </header>
+
+          <div class="select-row">
+            <label for="sel-preamp" class="select-lbl">AMP</label>
+            <select id="sel-preamp" class="hw-select"></select>
+          </div>
+
+          <div class="knob-grid cols-3">
+            <div class="knob-slot" data-knob="type_slot" data-size="lg"></div>
+            <div class="knob-slot" data-knob="gain" data-size="lg"></div>
+            <div class="knob-slot" data-knob="tone" data-size="lg"></div>
+          </div>
+        </article>
+
+        <!-- Block 2: MOD & DELAY -->
+        <article id="card-mod" class="hw-card">
+          <header class="hw-card-head">
+            <div class="hw-card-title-row">
+              <span class="amber-dot" aria-hidden="true"></span>
+              <h2 class="hw-card-title">MOD &amp; DELAY</h2>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-sw="footswitch_b_mod_delay" class="foot-toggle active">
+              <span class="led-dot" aria-hidden="true"></span>
+              <span>FOOT B</span>
+            </button>
+          </header>
+
+          <div class="knob-grid cols-4">
+            <div class="knob-slot" data-knob="mod" data-size="sm"></div>
+            <div class="knob-slot" data-knob="delay_time" data-size="sm"></div>
+            <div class="knob-slot" data-knob="delay_fb" data-size="sm"></div>
+            <div class="knob-slot" data-knob="delay_mix" data-size="sm"></div>
+          </div>
+        </article>
+
+        <!-- Block 3: REVERB, IR CAB & MASTER -->
+        <article id="card-rev" class="hw-card">
+          <header class="hw-card-head">
+            <div class="hw-card-title-row">
+              <span class="amber-dot" aria-hidden="true"></span>
+              <h2 class="hw-card-title">REVERB, IR CAB &amp; MASTER</h2>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-sw="footswitch_a_reverb_ir" class="foot-toggle active">
+              <span class="led-dot" aria-hidden="true"></span>
+              <span>FOOT A</span>
+            </button>
+          </header>
+
+          <div class="select-row">
+            <label for="sel-ir" class="select-lbl">IR CAB</label>
+            <select id="sel-ir" class="hw-select"></select>
+          </div>
+
+          <div class="knob-grid cols-2">
+            <div class="knob-slot" data-knob="reverb" data-size="lg"></div>
+            <div class="knob-slot" data-knob="volume" data-size="lg"></div>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- ==================== VIEW 2: PALCO ==================== -->
+      <section id="view-palco" class="view" aria-label="Modo Palco">
+
+        <!-- Chromatic Tuner Meter -->
+        <div class="hw-card">
+          <div class="tuner-head">
+            <span class="chain-title">AFINADOR CROMÁTICO</span>
+            <div class="tuner-head-right">
+              <span id="tuner-freq" class="mono-muted">440 Hz</span>
+              <button id="btn-tuner-toggle" type="button" class="btn-mini">ATIVAR</button>
+            </div>
+          </div>
+
+          <!-- Recessed Tuner Display -->
+          <div class="tuner-well">
+            <div class="tuner-readout">
+              <span id="tuner-note" class="tuner-note">--</span>
+              <span id="tuner-cents" class="tuner-status">Toque em ATIVAR</span>
+            </div>
+
+            <!-- 11-Segment Precision LED Scale (-50 to +50 cents) -->
+            <div class="tuner-scale-wrap">
+              <div id="tuner-leds" class="tuner-leds" aria-hidden="true">
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled center"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+                <span class="tled"></span>
+              </div>
+              <div class="tuner-scale-labels">
+                <span>-50</span>
+                <span class="text-green">0</span>
+                <span>+50</span>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <button id="btn-open-fullscreen-stage" class="primary-btn full" type="button">
-        Abrir Modo Palco (Tela Cheia)
-      </button>
-    </section>
-
-    <!-- ========== 3. ENGENHEIRO IA ========== -->
-    <section id="view-ai" class="view">
-      <div class="hw-card">
-        <div class="hw-card-head">
-          <span class="hw-card-title">ENGENHEIRO DE TIMBRES IA</span>
-          <span class="hw-tag">CUBE BABY</span>
+        <!-- Active Stage Preset Header -->
+        <div class="stage-banner">
+          <div class="stage-banner-left">
+            <span class="stage-banner-tag">BANCO AO VIVO</span>
+            <span id="stage-preset-title" class="stage-banner-title">SLOT A · Coral OD</span>
+          </div>
+          <span id="stage-vol-readout" class="stage-banner-vol">VOL 75%</span>
         </div>
 
-        <button id="btn-toggle-guitar" class="accordion-btn" type="button">
-          <span id="guitar-summary-lbl">Guitarra: Les Paul • Humbucker (Ponte)</span>
-          <span>▾</span>
+        <!-- Large Stage Footswitches A / B / C -->
+        <div class="stage-foots" aria-label="Footswitches de palco">
+          <button type="button" data-sw="footswitch_a_reverb_ir" class="stage-foot active">
+            <div class="stage-foot-left">
+              <div class="stomp-cap"><span class="stomp-inner"></span></div>
+              <div class="stage-foot-text">
+                <span class="stage-foot-name">FOOT A</span>
+                <span id="stage-sub-A" class="stage-foot-sub">Reverb + IR Cab</span>
+              </div>
+            </div>
+            <div class="stage-foot-right">
+              <span class="foot-state">ON</span>
+              <span class="foot-led" aria-hidden="true"></span>
+            </div>
+          </button>
+
+          <button type="button" data-sw="footswitch_b_mod_delay" class="stage-foot active">
+            <div class="stage-foot-left">
+              <div class="stomp-cap"><span class="stomp-inner"></span></div>
+              <div class="stage-foot-text">
+                <span class="stage-foot-name">FOOT B</span>
+                <span id="stage-sub-B" class="stage-foot-sub">Mod &amp; Delay</span>
+              </div>
+            </div>
+            <div class="stage-foot-right">
+              <span class="foot-state">ON</span>
+              <span class="foot-led" aria-hidden="true"></span>
+            </div>
+          </button>
+
+          <button type="button" data-sw="footswitch_c_preamp" class="stage-foot active">
+            <div class="stage-foot-left">
+              <div class="stomp-cap"><span class="stomp-inner"></span></div>
+              <div class="stage-foot-text">
+                <span class="stage-foot-name">FOOT C</span>
+                <span id="stage-sub-C" class="stage-foot-sub">Preamp · Coral OD</span>
+              </div>
+            </div>
+            <div class="stage-foot-right">
+              <span class="foot-state">ON</span>
+              <span class="foot-led" aria-hidden="true"></span>
+            </div>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- ==================== VIEW 3: IA TIMBRES ==================== -->
+      <section id="view-ai" class="view" aria-label="IA Timbres">
+
+        <!-- Prompt Input Card -->
+        <div class="hw-card">
+          <div class="ai-head">
+            <h1 class="page-title">IA Timbres</h1>
+            <span class="mono-amber">DSP ENGINE</span>
+          </div>
+
+          <textarea id="ai-prompt" rows="3" class="hw-textarea" placeholder="Ex: Solo estilo Gilmour com ganho médio, delay analógico 410ms e reverb espacial...">Solo quente estilo classic rock com Brit 800, delay analógico 410ms e gabinete 4x12 Greenback.</textarea>
+
+          <!-- Genre Chips -->
+          <div class="chip-wrap" role="group" aria-label="Estilos musicais">
+            <button type="button" class="genre-chip active" data-prompt="Solo quente estilo classic rock com Brit 800, delay analógico 410ms e gabinete 4x12 Greenback.">Rock Clássico</button>
+            <button type="button" class="genre-chip" data-prompt="Clean cristalino neo-soul com chorus suave, reverb leve e gabinete Fender 1x12 Twin.">Neo-Soul Clean</button>
+            <button type="button" class="genre-chip" data-prompt="Riff de metal moderno alto ganho 5150, grave firme, sem delay e gabinete 4x12 Recto.">Metal Moderno</button>
+            <button type="button" class="genre-chip" data-prompt="Ambiência worship larga com delay pontuado, reverb hall longo e preamp US Clean.">Worship Ambient</button>
+            <button type="button" class="genre-chip" data-prompt="Blues crunch dinâmico estilo válvula, reverb de mola e gabinete Fender 1x12 Twin.">Blues Crunch</button>
+          </div>
+
+          <button id="btn-ai-generate" type="button" class="btn-primary btn-full">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4-6.4-2.1 6.4-2.1L12 2z"/>
+            </svg>
+            <span>Gerar Timbre</span>
+          </button>
+        </div>
+
+        <!-- Generated Tone Preview Card -->
+        <article id="ai-result-card" class="hw-card">
+          <header class="ai-preview-head">
+            <div>
+              <span class="mono-green">PRÉVIA GERADA</span>
+              <h2 id="ai-res-title" class="page-title">Rock Clássico Plexi</h2>
+            </div>
+            <span id="ai-res-match" class="mono-amber">96% MATCH</span>
+          </header>
+
+          <div class="ai-params-grid">
+            <div class="ai-param-cell">
+              <span class="ai-param-lbl">PREAMP</span>
+              <span id="ai-p-amp" class="ai-param-val">05 · Coral OD</span>
+            </div>
+            <div class="ai-param-cell">
+              <span class="ai-param-lbl">GAIN / TONE</span>
+              <span id="ai-p-gain" class="ai-param-val amber">70% / 58%</span>
+            </div>
+            <div class="ai-param-cell">
+              <span class="ai-param-lbl">DELAY</span>
+              <span id="ai-p-dly" class="ai-param-val amber">42% · FB 26%</span>
+            </div>
+            <div class="ai-param-cell">
+              <span class="ai-param-lbl">IR CAB</span>
+              <span id="ai-p-ir" class="ai-param-val">03 · Marshall 4x12</span>
+            </div>
+          </div>
+
+          <p id="ai-res-text" class="ai-note">Timbre calibrado para a cadeia real da Cube Baby. Toque em Aplicar no Pedal para enviar via USB-OTG.</p>
+
+          <footer class="ai-footer">
+            <button id="btn-ai-save" type="button" class="btn-elevated btn-full-sm">Salvar Preset</button>
+            <button id="btn-ai-apply" type="button" class="btn-primary btn-full-sm">Aplicar no Pedal</button>
+          </footer>
+        </article>
+
+      </section>
+
+      <!-- ==================== VIEW 4: PRESETS ==================== -->
+      <section id="view-presets" class="view" aria-label="Biblioteca de Presets">
+
+        <div class="presets-head">
+          <div>
+            <h1 class="page-title">Presets Salvos</h1>
+            <span id="presets-count-sub" class="mono-muted">3 SLOTS NA MEMÓRIA</span>
+          </div>
+          <button id="btn-save-current-preset" type="button" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>Salvar Atual</span>
+          </button>
+        </div>
+
+        <div id="presets-list" class="presets-list"></div>
+
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <div class="bottom-nav-inner">
+        <button type="button" class="nav-btn active" data-view="pedal">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+            <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+            <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+          </svg>
+          <span>Pedal</span>
         </button>
-        <div id="guitar-config-box" class="accordion-body hidden">
-          <label class="field-lbl">Modelo de Guitarra
-            <select id="ai-guitar" class="hw-select">
-              <option value="Les Paul (Humbucker)">Les Paul (Humbucker)</option>
-              <option value="Stratocaster (Single-Coil)">Stratocaster (Single-Coil)</option>
-              <option value="Superstrat HSS">Superstrat HSS</option>
-              <option value="Telecaster">Telecaster</option>
-              <option value="Ibanez / Metal High-Output">Ibanez / High-Output</option>
-            </select>
-          </label>
-          <label class="field-lbl">Captador
-            <select id="ai-pickup" class="hw-select">
-              <option value="Ponte (Bridge)">Ponte (Bridge)</option>
-              <option value="Braço (Neck)">Braço (Neck)</option>
-              <option value="Meio / Combinado">Meio / Combinado</option>
-            </select>
-          </label>
-        </div>
 
-        <div class="quick-chips">
-          <button class="chip-btn" data-prompt="Rock Clássico estilo Slash Sweet Child O Mine" type="button">Rock Clássico</button>
-          <button class="chip-btn" data-prompt="Metal pesado estilo Metallica 5150 high gain" type="button">Metal 5150</button>
-          <button class="chip-btn" data-prompt="Clean Worship ambiental com chorus delay e reverb" type="button">Clean Worship</button>
-          <button class="chip-btn" data-prompt="Blues Crunch quente estilo John Mayer SRV" type="button">Blues Crunch</button>
-        </div>
+        <button type="button" class="nav-btn" data-view="palco">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>Palco</span>
+        </button>
 
-        <textarea id="ai-prompt" class="hw-textarea" rows="3" placeholder="Ex.: Solo de Comfortably Numb, Base de AC/DC, Clean Worship..."></textarea>
-        <button id="btn-ai-generate" class="primary-btn full" type="button">GERAR TIMBRE COM IA</button>
+        <button type="button" class="nav-btn" data-view="ai">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.8 5.4L19 10.2l-5.2 1.8L12 17.4l-1.8-5.4L5 10.2l5.2-1.8L12 3z"/>
+            <path d="M19 3l.7 2.1L21.8 5.8l-2.1.7L19 8.6l-.7-2.1-2.1-.7 2.1-.7L19 3z"/>
+          </svg>
+          <span>IA Timbres</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-view="presets">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+            <path d="M10 15V9l6-1.5V14"/>
+            <circle cx="8.5" cy="15" r="1.5"/>
+            <circle cx="14.5" cy="14" r="1.5"/>
+          </svg>
+          <span>Presets</span>
+        </button>
       </div>
+    </nav>
 
-      <div id="ai-result-card" class="hw-card hidden">
-        <div class="hw-card-head">
-          <span id="ai-res-title" class="hw-card-title">TIMBRE GERADO</span>
-          <span class="hw-tag accent">PRONTO</span>
-        </div>
-        <p id="ai-res-text" class="ai-explanation"></p>
-        <div id="ai-res-params" class="ai-params-grid"></div>
-        <div class="btn-row-2">
-          <button id="btn-ai-apply" class="primary-btn" type="button">Aplicar Ao Vivo</button>
-          <button id="btn-ai-save" class="sec-btn" type="button">Salvar Preset</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========== 4. PRESETS ========== -->
-    <section id="view-presets" class="view">
-      <div class="preset-top-row">
-        <input id="preset-search" class="hw-input" type="search" placeholder="Buscar preset, música ou estilo..." />
-        <button id="btn-save-current-preset" class="mini-btn accent" type="button">+ Salvar Atual</button>
-      </div>
-
-      <div class="section-kicker">MEUS PRESETS SALVOS</div>
-      <div id="my-presets-list" class="preset-list"></div>
-
-      <div class="section-kicker">PACOTES PRONTOS (TOQUE PARA APLICAR)</div>
-      <div id="builtin-presets-list" class="preset-list"></div>
-    </section>
-  </main>
-
-  <!-- ==================== FULLSCREEN STAGE OVERLAY ==================== -->
-  <div id="stage-fullscreen" class="stage-overlay hidden">
-    <div class="stage-top">
-      <div>
-        <div class="stage-kicker">MODO PALCO • CUBE BABY</div>
-        <div id="stage-fs-title" class="stage-title">Coral OD • Marshall 1960AV</div>
-      </div>
-      <button id="btn-close-stage" class="mini-btn" type="button">Sair</button>
-    </div>
-
-    <div class="stage-slots-big">
-      <button class="stage-big-btn active" data-slot="A" type="button">SLOT A</button>
-      <button class="stage-big-btn" data-slot="B" type="button">SLOT B</button>
-      <button class="stage-big-btn" data-slot="C" type="button">SLOT C</button>
-    </div>
-
-    <div class="stage-fs-big">
-      <button class="fs-btn active" data-sw="footswitch_c_preamp" type="button">
-        <span class="fs-led"></span><span class="fs-cap">C</span><span class="fs-lbl">PREAMP</span>
-      </button>
-      <button class="fs-btn active" data-sw="footswitch_b_mod_delay" type="button">
-        <span class="fs-led"></span><span class="fs-cap">B</span><span class="fs-lbl">MOD + DLY</span>
-      </button>
-      <button class="fs-btn active" data-sw="footswitch_a_reverb_ir" type="button">
-        <span class="fs-led"></span><span class="fs-cap">A</span><span class="fs-lbl">REV + IR</span>
-      </button>
-    </div>
   </div>
 
-  <!-- ==================== USB DIAGNOSTICS MODAL ==================== -->
-  <div id="diag-modal" class="modal-backdrop hidden">
+  <!-- USB-OTG & SysEx Diagnostics Modal -->
+  <div id="diag-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Diagnóstico USB-OTG">
     <div class="modal-sheet">
       <div class="modal-head">
-        <span>Diagnóstico USB-OTG &amp; SysEx</span>
-        <button id="btn-close-diag" class="mini-btn" type="button">Fechar</button>
+        <div>
+          <h2 class="page-title">Diagnóstico USB-OTG &amp; SysEx</h2>
+          <span id="diag-device-info" class="mono-amber">Verificando hardware...</span>
+        </div>
+        <button id="btn-close-diag" type="button" class="btn-elevated">Fechar</button>
       </div>
-      <div id="diag-device-info" class="diag-info">Verificando USB...</div>
-      <pre id="diag-logs" class="diag-logs">Sem logs ainda.</pre>
-      <div class="btn-row-2">
-        <button id="btn-diag-reconnect" class="primary-btn" type="button">Reconectar OTG</button>
-        <button id="btn-diag-read" class="sec-btn" type="button">Testar Leitura SysEx</button>
+
+      <pre id="diag-logs" class="diag-log-box">Aguardando logs USB-OTG...</pre>
+
+      <div class="modal-actions">
+        <button id="btn-diag-reconnect" type="button" class="btn-primary btn-full-sm">Reconectar OTG</button>
+        <button id="btn-diag-read" type="button" class="btn-elevated btn-full-sm">Testar Leitura SysEx</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== BOTTOM NAVIGATION (4 CLEAN TABS) ==================== -->
-  <nav class="bottom-nav" aria-label="Navegação Principal">
-    <button class="nav-btn active" data-view="pedal" type="button">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="2.5" width="14" height="15" rx="2.5"/><circle cx="7.5" cy="7.5" r="1.4"/><circle cx="12.5" cy="7.5" r="1.4"/><circle cx="10" cy="13.5" r="1.8"/></svg>
-      <span>Pedal</span>
-    </button>
-    <button class="nav-btn" data-view="stage" type="button">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 14a7 7 0 0 1 14 0"/><path d="M10 14l3-6"/><circle cx="10" cy="14" r="1.5"/></svg>
-      <span>Palco</span>
-    </button>
-    <button class="nav-btn" data-view="ai" type="button">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 2.5l1.8 4.7L16.5 9l-4.7 1.8L10 15.5l-1.8-4.7L3.5 9l4.7-1.8L10 2.5z"/></svg>
-      <span>IA Timbres</span>
-    </button>
-    <button class="nav-btn" data-view="presets" type="button">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h12M4 10h12M4 15h8"/></svg>
-      <span>Presets</span>
-    </button>
-  </nav>
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <div id="toast" class="toast hidden"></div>
   <script src="./android_studio.js"></script>
 </body>
 </html>
