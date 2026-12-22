@@ -110,17 +110,51 @@ function knobReadoutText(key, val) {
   return `${val}% (${percentToClock(val)})`;
 }
 
-function buildKnobSVG(angle, lit) {
-  const stroke = lit ? "#f59e0b" : "#475569";
+const KNOB_DEFAULTS = {
+  type_slot: 1, gain: 45, tone: 55, mod: 50,
+  delay_time: 40, delay_fb: 25, delay_mix: 0,
+  reverb: 20, ir_cab_slot: 3, volume: 75,
+};
+
+function buildKnobSVG(angle, lit, ratio, isMod = false) {
+  const r = 28;
+  const circ = 2 * Math.PI * r;
+  const arcSpan = circ * (280 / 360);
+  const fillLen = Math.max(0, Math.min(arcSpan, arcSpan * ratio));
+  const accent = isMod ? "#55C78A" : "#E69A43";
+  const activeStroke = lit ? accent : "#4A5260";
+  const ticks = Array.from({ length: 11 }, (_, i) => {
+    const a = -140 + i * 28;
+    return `<line x1="34" y1="2.5" x2="34" y2="5.2" transform="rotate(${a} 34 34)" stroke="currentColor" stroke-width="1.1" opacity="0.38" />`;
+  }).join("");
   return `
-    <svg class="knob-dial" viewBox="0 0 60 60" aria-hidden="true">
-      <circle cx="30" cy="30" r="24" fill="#0d1017" stroke="#2d3748" stroke-width="2" />
-      <circle cx="30" cy="30" r="18" fill="#1e2533" stroke="${stroke}" stroke-width="1.6" />
-      <g transform="rotate(${angle} 30 30)">
-        <line x1="30" y1="30" x2="30" y2="12" stroke="${lit ? "#fbbf24" : "#94a3b8"}" stroke-width="3" stroke-linecap="round" />
+    <svg class="knob-dial" viewBox="0 0 68 68" aria-hidden="true">
+      <g class="knob-ticks">${ticks}</g>
+      <circle cx="34" cy="34" r="${r}" fill="none" class="knob-track-bg" stroke-width="2.6"
+        stroke-dasharray="${arcSpan.toFixed(2)} ${circ.toFixed(2)}" stroke-linecap="round"
+        transform="rotate(130 34 34)" />
+      <circle cx="34" cy="34" r="${r}" fill="none" stroke="${activeStroke}" stroke-width="2.8"
+        stroke-dasharray="${fillLen.toFixed(2)} ${circ.toFixed(2)}" stroke-linecap="round"
+        transform="rotate(130 34 34)" />
+      <circle cx="34" cy="34" r="21.5" class="knob-cap-outer" />
+      <circle cx="34" cy="34" r="18.5" class="knob-cap-inner" />
+      <g transform="rotate(${angle} 34 34)">
+        <line x1="34" y1="34" x2="34" y2="17" stroke="${lit ? accent : "#9299A3"}" stroke-width="2.6" stroke-linecap="round" />
+        <circle cx="34" cy="20" r="1.4" fill="${lit ? "#FFF7E8" : "#CBD2DC"}" />
       </g>
     </svg>
   `;
+}
+
+function setKnobValue(key, rawVal) {
+  const meta = KNOB_META[key];
+  if (!meta) return;
+  const snapped = Math.round(rawVal / meta.step) * meta.step;
+  const clamped = Math.max(meta.min, Math.min(meta.max, snapped));
+  if (state.patch[key] === clamped) return;
+  state.patch[key] = clamped;
+  syncUIWithPatch();
+  pushLiveParamIfEnabled(key, clamped);
 }
 
 function renderKnobs() {
@@ -129,24 +163,70 @@ function renderKnobs() {
     const meta = KNOB_META[key];
     const val = state.patch[key];
     const lit = isKnobLit(key);
+    const ratio = (val - meta.min) / (meta.max - meta.min);
     const angle = valueToAngle(key, val);
     const ledClass = lit ? (key === "mod" ? "knob-led cyan" : "knob-led on") : "knob-led";
 
+    const existingWrap = container.querySelector(".knob-dial-wrap");
+    if (existingWrap) {
+      const ledEl = container.querySelector(".knob-led");
+      if (ledEl) ledEl.className = ledClass;
+      existingWrap.innerHTML = buildKnobSVG(angle, lit, ratio, key === "mod");
+      const ro = container.querySelector(".knob-readout");
+      if (ro) ro.textContent = knobReadoutText(key, val);
+      const inp = container.querySelector("[data-knob-input]");
+      if (inp) inp.value = String(val);
+      return;
+    }
+
     container.innerHTML = `
       <div class="${ledClass}"></div>
-      ${buildKnobSVG(angle, lit)}
+      <div class="knob-dial-wrap" data-knob-drag="${key}" title="${meta.label}: arraste verticalmente, use a roda do mouse, Shift para ajuste fino ou duplo clique para resetar">
+        ${buildKnobSVG(angle, lit, ratio, key === "mod")}
+      </div>
       <div class="knob-label">${meta.label}</div>
       <div class="knob-readout">${escapeHtml(knobReadoutText(key, val))}</div>
-      <input class="knob-slider" type="range" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${val}" data-knob-input="${key}" />
+      <input class="knob-slider-sr" type="range" aria-label="${meta.label}" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${val}" data-knob-input="${key}" />
     `;
-  });
 
-  document.querySelectorAll("[data-knob-input]").forEach((input) => {
-    input.addEventListener("input", (e) => {
-      const key = e.target.dataset.knobInput;
-      state.patch[key] = Number(e.target.value);
-      syncUIWithPatch();
-      pushLiveParamIfEnabled(key, state.patch[key]);
+    const input = container.querySelector("[data-knob-input]");
+    input?.addEventListener("input", (e) => {
+      setKnobValue(e.target.dataset.knobInput, Number(e.target.value));
+    });
+
+    const wrap = container.querySelector("[data-knob-drag]");
+    wrap?.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+      wrap.classList.add("dragging");
+      const startY = e.clientY;
+      const startVal = state.patch[key];
+      const range = meta.max - meta.min;
+      const onMove = (ev) => {
+        const dy = startY - ev.clientY;
+        const sensitivity = (ev.shiftKey || ev.ctrlKey || ev.altKey) ? 420 : 145;
+        const delta = (dy / sensitivity) * range;
+        setKnobValue(key, startVal + delta);
+      };
+      const onUp = () => {
+        wrap.classList.remove("dragging");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    });
+    wrap?.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      const mult = (e.shiftKey || meta.max <= 10) ? 1 : 2;
+      setKnobValue(key, state.patch[key] + dir * meta.step * mult);
+    }, { passive: false });
+    wrap?.addEventListener("dblclick", () => {
+      const def = KNOB_DEFAULTS[key] ?? meta.min;
+      setKnobValue(key, def);
     });
   });
 }
@@ -244,6 +324,10 @@ function syncUIWithPatch() {
       `${preamp ? preamp.name : ""} • ${ir ? ir.name : ""}`;
   }
 
+  const topSlot = document.getElementById("topbar-slot-value");
+  if (topSlot) topSlot.textContent = state.targetSlot || "A";
+  const sbSync = document.getElementById("sb-sync-text");
+  if (sbSync) sbSync.textContent = `Live Sync: ${state.usbLiveSync ? "ON" : "OFF"} • Slot ${state.targetSlot || "A"}`;
   refreshLivePhysicalInstructions();
   if (typeof renderStageModeState === "function") renderStageModeState();
 }
@@ -428,6 +512,14 @@ async function checkCubeBabyUsb(manual = false) {
       if (cb) cb.checked = false;
     }
     state.lastUsbConnected = isNowConnected;
+    const sbDot = document.getElementById("sb-usb-dot");
+    const sbText = document.getElementById("sb-usb-text");
+    if (sbDot && sbText) {
+      sbDot.className = `sb-dot ${isNowConnected ? "online" : "offline"}`;
+      sbText.textContent = isNowConnected
+        ? `USB: ${data.primary_device?.name || "Cube Baby Conectada"}`
+        : "USB: Desconectada";
+    }
     if (manual) {
       if (data.status === "connected") {
         showToast(`Cube Baby detectada: ${data.primary_device?.name || "USB"}`);
@@ -1507,9 +1599,25 @@ async function handlePresetModalSubmit(e) {
   }
 }
 
-function switchTab(tabName) {
-  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+function switchTab(tabName, subTarget = null) {
+  document.querySelectorAll(".tab-btn").forEach((b) => {
+    const match = b.dataset.tab === tabName && (!b.dataset.sub || !subTarget || b.dataset.sub === subTarget);
+    b.classList.toggle("active", match);
+  });
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+  const activeBtn = document.querySelector(`.tab-btn.active`);
+  if (activeBtn) {
+    const wt = document.getElementById("workspace-title");
+    const ws = document.getElementById("workspace-subtitle");
+    if (wt && activeBtn.dataset.workspaceTitle) wt.textContent = activeBtn.dataset.workspaceTitle;
+    if (ws && activeBtn.dataset.workspaceSub) ws.textContent = activeBtn.dataset.workspaceSub;
+  }
+  if (subTarget) {
+    const panel = document.getElementById(`tab-${tabName}`);
+    const subBtn = panel?.querySelector(`.subtab-btn[data-subtarget="${subTarget}"]`);
+    if (subBtn) subBtn.click();
+  }
+  document.getElementById("app-shell")?.classList.remove("sidebar-mobile-open");
 }
 
 /* ==================== BOOTSTRAP ==================== */
@@ -3009,11 +3117,11 @@ function applyTheme(theme) {
   const label = document.getElementById("theme-label");
   if (icon && label) {
     if (chosen === "light") {
-      icon.textContent = "🌙";
-      label.textContent = "Modo Escuro";
+      icon.textContent = "☾";
+      label.textContent = "Dark";
     } else {
-      icon.textContent = "☀️";
-      label.textContent = "Modo Claro";
+      icon.textContent = "☀";
+      label.textContent = "Light";
     }
   }
 }
@@ -3025,7 +3133,20 @@ function toggleTheme() {
 
 function bindEvents() {
   document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab, btn.dataset.sub || null));
+  });
+
+  const shell = document.getElementById("app-shell");
+  if (shell && localStorage.getItem("cubebaby_sidebar_collapsed") === "1") {
+    shell.classList.add("sidebar-collapsed");
+  }
+  document.getElementById("btn-sidebar-toggle")?.addEventListener("click", () => {
+    if (!shell) return;
+    const collapsed = shell.classList.toggle("sidebar-collapsed");
+    localStorage.setItem("cubebaby_sidebar_collapsed", collapsed ? "1" : "0");
+  });
+  document.getElementById("btn-mobile-menu")?.addEventListener("click", () => {
+    shell?.classList.toggle("sidebar-mobile-open");
   });
 
   document.getElementById("btn-theme-toggle")?.addEventListener("click", toggleTheme);

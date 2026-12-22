@@ -1,68 +1,93 @@
-/* CubeBaby Studio — Modern Pro-Audio UI/UX (Dark & Light Themes, Soft Rounded Surfaces) */
+/* CubeBaby Studio — Industrial Pro-Audio Design System (CUBEBABY-UI-REDESIGN-001) */
 
 :root,
 [data-theme="dark"] {
-  --bg-root: #090b10;
-  --bg-topbar: rgba(13, 16, 24, 0.86);
-  --bg-panel: #11151f;
-  --bg-elevated: #171d2b;
-  --bg-input: #0c1018;
-  --bg-chassis: linear-gradient(180deg, #1b2130 0%, #10141d 100%);
-  --bg-module: rgba(9, 12, 18, 0.72);
-  --bg-footswitch: #151b26;
-  --bg-chip: #181f2d;
+  --bg-root: #101113;
+  --bg-secondary: #17191D;
+  --bg-topbar: #17191D;
+  --bg-panel: #1D2025;
+  --bg-elevated: #252930;
+  --bg-input: #14161A;
+  --bg-chassis: linear-gradient(180deg, #22262D 0%, #171A1F 55%, #131519 100%);
+  --bg-module: #17191E;
+  --bg-footswitch: #1A1D22;
+  --bg-chip: #252930;
 
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.55);
+  --border: #30353D;
+  --border-subtle: rgba(240, 241, 242, 0.07);
+  --border-strong: #424954;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.58);
 
-  --text-primary: #eef2f8;
-  --text-secondary: #9aa6bc;
-  --text-muted: #6f7c94;
+  --text-primary: #F0F1F2;
+  --text-secondary: #9299A3;
+  --text-muted: #6A717B;
 
-  --accent-amber: #f59e0b;
-  --accent-amber-fg: #0b0d12;
-  --accent-cyan: #22d3ee;
-  --accent-green: #22c55e;
-  --accent-red: #ef4444;
-  --focus-ring: rgba(34, 211, 238, 0.22);
+  --accent-amber: #E69A43;
+  --accent-active: #E8A34D;
+  --accent-amber-fg: #101113;
+  --accent-cyan: #67B7D1;
+  --accent-green: #55C78A;
+  --accent-warning: #E5B45D;
+  --accent-red: #E06464;
+  --focus-ring: rgba(230, 154, 67, 0.28);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --knob-track: #2D323B;
+  --knob-cap-outer: #2A2F38;
+  --knob-cap-inner: #181B20;
+  --knob-cap-stroke: #3F4652;
+
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  --sidebar-w: 228px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h: 54px;
+  --statusbar-h: 28px;
 
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }
 
 [data-theme="light"] {
-  --bg-root: #f3f5f9;
-  --bg-topbar: rgba(255, 255, 255, 0.88);
-  --bg-panel: #ffffff;
-  --bg-elevated: #f8fafc;
-  --bg-input: #f1f5f9;
-  --bg-chassis: linear-gradient(180deg, #e7ecf3 0%, #d8e0eb 100%);
-  --bg-module: rgba(255, 255, 255, 0.82);
-  --bg-footswitch: #eef2f7;
-  --bg-chip: #f1f5f9;
+  --bg-root: #ECEEF1;
+  --bg-secondary: #E3E6EC;
+  --bg-topbar: #F5F6F8;
+  --bg-panel: #F9FAFB;
+  --bg-elevated: #FFFFFF;
+  --bg-input: #EFF1F4;
+  --bg-chassis: linear-gradient(180deg, #DFE3EA 0%, #D4D9E2 60%, #CCD2DC 100%);
+  --bg-module: #EEF0F4;
+  --bg-footswitch: #E5E8EE;
+  --bg-chip: #E8EBF0;
 
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.18);
-  --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
-  --shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.1);
+  --border: #CDD3DC;
+  --border-subtle: rgba(24, 27, 32, 0.08);
+  --border-strong: #B1B9C5;
+  --shadow-sm: 0 1px 3px rgba(16, 20, 28, 0.06);
+  --shadow-md: 0 6px 16px rgba(16, 20, 28, 0.08);
+  --shadow-lg: 0 12px 30px rgba(16, 20, 28, 0.12);
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-primary: #181B20;
+  --text-secondary: #535B66;
+  --text-muted: #767F8C;
 
-  --accent-amber: #d97706;
-  --accent-amber-fg: #ffffff;
-  --accent-cyan: #0284c7;
-  --accent-green: #16a34a;
-  --accent-red: #dc2626;
-  --focus-ring: rgba(2, 132, 199, 0.18);
+  --accent-amber: #C87A1F;
+  --accent-active: #B56C16;
+  --accent-amber-fg: #FFFFFF;
+  --accent-cyan: #1E7A9C;
+  --accent-green: #248F58;
+  --accent-warning: #B7811E;
+  --accent-red: #C44545;
+  --focus-ring: rgba(200, 122, 31, 0.24);
+
+  --knob-track: #C4CBD5;
+  --knob-cap-outer: #D7DCE4;
+  --knob-cap-inner: #F3F5F8;
+  --knob-cap-stroke: #AEB6C3;
 }
 
 * {
@@ -1968,5 +1993,797 @@ textarea:focus {
   }
   .stage-pad-grid.cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =====================================================================
+   CUBEBABY-UI-REDESIGN-001 — INDUSTRIAL PRO-AUDIO DESKTOP ARCHITECTURE
+   ===================================================================== */
+
+html, body {
+  height: 100%;
+  overflow-x: hidden;
+}
+
+/* 1. Desktop Application Shell */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--bg-root);
+  transition: grid-template-columns 0.18s ease;
+}
+
+.app-shell.sidebar-collapsed {
+  grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr);
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  z-index: 40;
+  user-select: none;
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--topbar-h);
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.brand-text h1 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.brand-sub {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--accent-amber);
+  font-weight: 700;
+}
+
+.sidebar-collapse-btn {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.18s ease;
+}
+
+.sidebar-collapse-btn:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+
+.app-shell.sidebar-collapsed .sidebar-collapse-btn svg {
+  transform: rotate(180deg);
+}
+
+.app-shell.sidebar-collapsed .brand-text,
+.app-shell.sidebar-collapsed .sidebar-section-label,
+.app-shell.sidebar-collapsed .nav-label,
+.app-shell.sidebar-collapsed .badge,
+.app-shell.sidebar-collapsed .kbd-hint {
+  display: none;
+}
+
+.app-shell.sidebar-collapsed .sidebar-brand {
+  justify-content: center;
+  padding: 0 6px;
+  gap: 4px;
+}
+
+.sidebar-section-label {
+  padding: 14px 16px 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.sidebar-nav .nav-item.tab-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.sidebar-nav .nav-item.tab-btn:hover {
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+.sidebar-nav .nav-item.tab-btn.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border);
+  font-weight: 600;
+}
+
+.sidebar-nav .nav-item.tab-btn.active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent-amber);
+}
+
+.sidebar-nav .nav-item.tab-btn.active .nav-icon {
+  color: var(--accent-amber);
+}
+
+.app-shell.sidebar-collapsed .sidebar-nav .nav-item.tab-btn,
+.app-shell.sidebar-collapsed .sidebar-action-btn {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+.nav-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.nav-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-footer {
+  padding: 10px 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.sidebar-action-btn.accent-stage:hover {
+  border-color: var(--accent-amber);
+  background: var(--bg-elevated);
+}
+
+.kbd-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+/* 2. Top Application Bar */
+.app-main-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+}
+
+.topbar {
+  height: var(--topbar-h);
+  padding: 0 20px;
+  background: var(--bg-topbar);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.workspace-heading {
+  min-width: 0;
+}
+
+.workspace-heading h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot-indicator-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.slot-ind-label {
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.slot-ind-val {
+  color: var(--accent-amber);
+  font-weight: 800;
+}
+
+.status-pill {
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.status-pill.clickable:hover {
+  border-color: var(--accent-amber);
+  background: var(--bg-elevated);
+  transform: none;
+}
+
+.icon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.icon-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.mobile-only {
+  display: none;
+}
+
+/* 3. Main Container & Compact Bottom Status Bar */
+.container {
+  flex: 1;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 16px 22px 28px;
+}
+
+.status-bar {
+  position: sticky;
+  bottom: 0;
+  height: var(--statusbar-h);
+  padding: 0 18px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  z-index: 25;
+}
+
+.sb-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.sb-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+}
+
+.sb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.sb-dot.online {
+  background: var(--accent-green);
+  box-shadow: 0 0 6px var(--accent-green);
+}
+
+.sb-dot.offline {
+  background: var(--text-muted);
+}
+
+.sb-hint {
+  color: var(--text-muted);
+}
+
+/* 4. Industrial Panels, Sub-Tabs & Controls */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 16px 18px;
+}
+
+.panel-header h2 {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.subtab-bar {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.subtab-btn {
+  padding: 6px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.subtab-btn:hover {
+  color: var(--text-primary);
+}
+
+.subtab-btn.active {
+  background: var(--bg-elevated);
+  color: var(--accent-amber);
+  border-color: var(--border);
+}
+
+.btn {
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: var(--accent-amber);
+  color: var(--accent-amber-fg);
+  border: 1px solid var(--accent-active);
+}
+
+.btn-primary:hover {
+  background: var(--accent-active);
+}
+
+.btn-ghost {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover {
+  border-color: var(--border-strong);
+}
+
+/* 5. Hardware-Inspired Cube Baby Pedal Chassis & Precision Rotary Knobs */
+.pedal-chassis {
+  position: relative;
+  background: var(--bg-chassis);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px 20px;
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  margin-bottom: 16px;
+}
+
+.pedal-chassis::before,
+.pedal-chassis::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #58606E, #1A1D22);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+}
+
+.pedal-chassis::before { left: 10px; }
+.pedal-chassis::after { right: 10px; }
+
+.pedal-header-bar {
+  padding: 0 12px 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pedal-badge {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--text-primary);
+}
+
+.module-group {
+  background: var(--bg-module);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 14px 12px;
+  transition: opacity 0.18s ease, border-color 0.18s ease;
+}
+
+.module-group.bypassed {
+  opacity: 0.52;
+}
+
+.module-group-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.knob-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 78px;
+  position: relative;
+}
+
+.knob-dial-wrap {
+  width: 68px;
+  height: 68px;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s ease, filter 0.14s ease;
+}
+
+.knob-dial-wrap:hover {
+  filter: brightness(1.08);
+}
+
+.knob-dial-wrap.dragging {
+  transform: scale(1.04);
+  filter: drop-shadow(0 0 8px rgba(230, 154, 67, 0.35));
+}
+
+.knob-dial {
+  width: 68px;
+  height: 68px;
+  display: block;
+  color: var(--text-secondary);
+}
+
+.knob-track-bg {
+  stroke: var(--knob-track);
+}
+
+.knob-cap-outer {
+  fill: var(--knob-cap-outer);
+  stroke: var(--knob-cap-stroke);
+  stroke-width: 1.2;
+}
+
+.knob-cap-inner {
+  fill: var(--knob-cap-inner);
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 1;
+}
+
+.knob-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.knob-readout {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 6px;
+  border-radius: 4px;
+  min-width: 58px;
+  text-align: center;
+}
+
+.knob-slider-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Realistic Metallic Footswitches */
+.footswitch-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.footswitch {
+  background: var(--bg-footswitch);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.08s ease;
+}
+
+.footswitch:active {
+  transform: scale(0.985);
+}
+
+.footswitch.active {
+  border-color: var(--accent-amber);
+  box-shadow: inset 0 0 0 1px rgba(230, 154, 67, 0.25);
+}
+
+.footswitch .sw-cap {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+  background: radial-gradient(circle at 35% 30%, #4E5562 0%, #2B3038 55%, #191C22 100%);
+  border: 3px solid #636B78;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.25);
+}
+
+[data-theme="light"] .footswitch .sw-cap {
+  color: #181B20;
+  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #D6DCE5 58%, #B8C1CE 100%);
+  border-color: #9DA7B5;
+  box-shadow: 0 2px 6px rgba(16, 20, 28, 0.18), inset 0 1px 2px #FFFFFF;
+}
+
+.footswitch .sw-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #363B44;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+.footswitch.active .sw-led {
+  background: var(--accent-amber);
+  box-shadow: 0 0 10px var(--accent-amber);
+}
+
+/* 6. Signal Chain & Horizontal Pro DSP Rack */
+.signal-chain-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 2px 4px;
+}
+
+.chain-node {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
+  min-width: 112px;
+}
+
+.chain-node.active {
+  border-top: 2px solid var(--accent-amber);
+}
+
+.chain-node.bypassed {
+  opacity: 0.45;
+}
+
+/* 7. Responsive Desktop & Mobile Android Support */
+@media (max-width: 1366px) {
+  :root {
+    --sidebar-w: 204px;
+  }
+  .container {
+    padding: 14px 16px 24px;
+  }
+}
+
+@media (max-width: 960px) {
+  .app-shell,
+  .app-shell.sidebar-collapsed {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: fixed;
+    left: -260px;
+    top: 0;
+    bottom: 0;
+    width: 244px;
+    transition: left 0.2s ease;
+    box-shadow: var(--shadow-lg);
+  }
+  .app-shell.sidebar-mobile-open .sidebar {
+    left: 0;
+  }
+  .mobile-only {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+  .sidebar-collapse-btn {
+    display: none;
+  }
+  .sb-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
