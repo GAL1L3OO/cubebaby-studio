@@ -244,26 +244,46 @@ class MainActivity : AppCompatActivity() {
         fun sendLiveParamJson(slotLetter: String, knob: String, valueStr: String): String {
             if (!usbConnected) return JSONObject().put("ok", false).put("error", "USB OTG desconectada").toString()
             val slotIdx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
-            val num = valueStr.toDoubleOrNull() ?: if (valueStr == "true") 1.0 else 0.0
+            val num = valueStr.toDoubleOrNull() ?: if (valueStr.equals("true", ignoreCase = true)) 1.0 else 0.0
+            val p = cachedSlots[slotIdx]
             val pair: Pair<Int, Int>? = when (knob) {
-                "type_slot" -> 0x00 to (num.toInt() - 1).coerceIn(0, 8)
-                "tone" -> 0x01 to ((num / 100.0) * 7).roundToInt().coerceIn(0, 7)
-                "gain" -> 0x02 to ((num / 100.0) * 15).roundToInt().coerceIn(0, 15)
-                "reverb" -> 0x03 to ((num / 100.0) * 15).roundToInt().coerceIn(0, 15)
-                "delay_mix" -> 0x04 to ((num / 100.0) * 127).roundToInt().coerceIn(0, 127)
-                "volume" -> 0x05 to ((num / 100.0) * 127).roundToInt().coerceIn(0, 127)
-                "delay_fb" -> 0x06 to ((num / 100.0) * 31).roundToInt().coerceIn(0, 31)
-                "delay_time" -> 0x07 to ((num / 100.0) * 127).roundToInt().coerceIn(0, 127)
-                "mod" -> 0x08 to (if (num.toInt() in 44..56) 8 else ((num / 100.0) * 15).roundToInt().coerceIn(0, 15))
-                "ir_cab_slot" -> 0x09 to (num.toInt() - 1).coerceIn(0, 8)
-                "footswitch_c_preamp" -> 0x0A to if (num > 0) 1 else 0
-                "footswitch_b_mod_delay" -> 0x0B to if (num > 0) 1 else 0
-                "footswitch_a_reverb_ir" -> 0x0C to if (num > 0) 1 else 0
+                "type_slot" -> { p.typeSlot = num.toInt().coerceIn(1, 9); 0x00 to (p.typeSlot - 1) }
+                "tone" -> { p.tone = num.roundToInt().coerceIn(0, 100); 0x01 to ((p.tone / 100.0) * 7).roundToInt().coerceIn(0, 7) }
+                "gain" -> { p.gain = num.roundToInt().coerceIn(0, 100); 0x02 to ((p.gain / 100.0) * 15).roundToInt().coerceIn(0, 15) }
+                "reverb" -> { p.reverb = num.roundToInt().coerceIn(0, 100); 0x03 to ((p.reverb / 100.0) * 15).roundToInt().coerceIn(0, 15) }
+                "delay_mix" -> { p.delayMix = num.roundToInt().coerceIn(0, 100); 0x04 to ((p.delayMix / 100.0) * 127).roundToInt().coerceIn(0, 127) }
+                "volume" -> { p.volume = num.roundToInt().coerceIn(0, 100); 0x05 to ((p.volume / 100.0) * 127).roundToInt().coerceIn(0, 127) }
+                "delay_fb" -> { p.delayFb = num.roundToInt().coerceIn(0, 100); 0x06 to ((p.delayFb / 100.0) * 31).roundToInt().coerceIn(0, 31) }
+                "delay_time" -> { p.delayTime = num.roundToInt().coerceIn(0, 100); 0x07 to ((p.delayTime / 100.0) * 127).roundToInt().coerceIn(0, 127) }
+                "mod" -> {
+                    p.mod = num.roundToInt().coerceIn(0, 100)
+                    0x08 to (if (p.mod in 44..56) 8 else ((p.mod / 100.0) * 15).roundToInt().coerceIn(0, 15))
+                }
+                "ir_cab_slot" -> { p.irCabSlot = num.toInt().coerceIn(1, 9); 0x09 to (p.irCabSlot - 1) }
+                "footswitch_c_preamp" -> { p.swCPreamp = num > 0.5; 0x0A to if (p.swCPreamp) 1 else 0 }
+                "footswitch_b_mod_delay" -> { p.swBModDelay = num > 0.5; 0x0B to if (p.swBModDelay) 1 else 0 }
+                "footswitch_a_reverb_ir" -> { p.swAReverbIr = num > 0.5; 0x0C to if (p.swAReverbIr) 1 else 0 }
                 else -> null
             }
             if (pair == null) return JSONObject().put("ok", true).toString()
             val ok = transport.sendSysEx(CubeBabySysEx.buildLiveParamFrame(slotIdx, pair.first, pair.second))
             return JSONObject().put("ok", ok).toString()
+        }
+
+        @JavascriptInterface
+        fun applyPatchLiveJson(slotLetter: String, patchJsonStr: String): String {
+            if (!usbConnected) return JSONObject().put("ok", false).put("error", "USB OTG desconectada").toString()
+            val slotIdx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
+            val patch = jsonToPatch(JSONObject(patchJsonStr))
+            cachedSlots[slotIdx] = patch
+            val raw16 = CubeBabySysEx.encodeSlot16(patch)
+            var allOk = true
+            for (pid in 0..0x0C) {
+                val ok = transport.sendSysEx(CubeBabySysEx.buildLiveParamFrame(slotIdx, pid, raw16[pid].toInt() and 0xFF))
+                if (!ok) allOk = false
+                try { Thread.sleep(14) } catch (_: Exception) {}
+            }
+            return JSONObject().put("ok", allOk).toString()
         }
     }
 }

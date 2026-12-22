@@ -250,7 +250,9 @@ class UsbMidiTransport(
         }
     }
 
-    fun sendSysEx(frame: ByteArray): Boolean {
+    private val txLock = Any()
+
+    fun sendSysEx(frame: ByteArray): Boolean = synchronized(txLock) {
         onLog("TX (${frame.size}B): ${CubeBabySysEx.toHex(frame)}")
         val conn = usbConnection
         val out = epOut

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Recessed outer ring track -->
+    <path
+        android:pathData="M30.7,67.5 A27,27 0 1,1 77.3,67.5"
+        android:strokeWidth="4.2"
+        android:strokeColor="#2A2F38"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Glowing amber LED arc -->
+    <path
+        android:pathData="M30.7,67.5 A27,27 0 1,1 74.2,37.8"
+        android:strokeWidth="4.2"
+        android:strokeColor="#E69A43"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Machined dark metallic knob base -->
+    <path android:pathData="M54,32 A22,22 0 1,1 53.99,32 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="47"
+                android:centerY="45"
+                android:gradientRadius="26"
+                android:type="radial">
+                <item android:color="#49505C" android:offset="0.0" />
+                <item android:color="#262A32" android:offset="0.65" />
+                <item android:color="#15171C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Knob bevel ring -->
+    <path
+        android:pathData="M54,32 A22,22 0 1,1 53.99,32 Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#5A6372"
+        android:fillColor="#00000000" />
+    <!-- Pointer indicator line -->
+    <path
+        android:pathData="M54,54 L66.5,41.5"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FFF4DF"
+        android:strokeLineCap="round" />
+    <!-- Three glowing amber footswitch LEDs -->
+    <path android:pathData="M42,84.5 A2.6,2.6 0 1,1 41.99,84.5 Z" android:fillColor="#E69A43" />
+    <path android:pathData="M54,84.5 A2.6,2.6 0 1,1 53.99,84.5 Z" android:fillColor="#E69A43" />
+    <path android:pathData="M66,84.5 A2.6,2.6 0 1,1 65.99,84.5 Z" android:fillColor="#E69A43" />
+</vector>
