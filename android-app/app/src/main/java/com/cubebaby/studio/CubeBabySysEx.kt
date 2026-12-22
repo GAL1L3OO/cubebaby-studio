@@ -166,9 +166,9 @@ object CubeBabySysEx {
         b[0x07] = scalePctToHw(p.delayTime, 127).toByte()
         b[0x08] = modHw.toByte()
         b[0x09] = (p.irCabSlot - 1).coerceIn(0, 8).toByte()
-        b[0x0A] = if (p.swCPreamp) 1 else 0
+        b[0x0A] = if (p.swAReverbIr) 1 else 0
         b[0x0B] = if (p.swBModDelay) 1 else 0
-        b[0x0C] = if (p.swAReverbIr) 1 else 0
+        b[0x0C] = if (p.swCPreamp) 1 else 0
         return b
     }
 
@@ -187,9 +187,9 @@ object CubeBabySysEx {
             delayTime = scaleHwToPct(u(0x07), 127),
             mod = modPct,
             irCabSlot = (u(0x09) + 1).coerceIn(1, 9),
-            swCPreamp = u(0x0A) != 0,
+            swAReverbIr = u(0x0A) != 0,
             swBModDelay = u(0x0B) != 0,
-            swAReverbIr = u(0x0C) != 0
+            swCPreamp = u(0x0C) != 0
         )
     }
 

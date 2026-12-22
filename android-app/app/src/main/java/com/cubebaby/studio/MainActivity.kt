@@ -260,9 +260,9 @@ class MainActivity : AppCompatActivity() {
                     0x08 to (if (p.mod in 44..56) 8 else ((p.mod / 100.0) * 15).roundToInt().coerceIn(0, 15))
                 }
                 "ir_cab_slot" -> { p.irCabSlot = num.toInt().coerceIn(1, 9); 0x09 to (p.irCabSlot - 1) }
-                "footswitch_c_preamp" -> { p.swCPreamp = num > 0.5; 0x0A to if (p.swCPreamp) 1 else 0 }
+                "footswitch_a_reverb_ir" -> { p.swAReverbIr = num > 0.5; 0x0A to if (p.swAReverbIr) 1 else 0 }
                 "footswitch_b_mod_delay" -> { p.swBModDelay = num > 0.5; 0x0B to if (p.swBModDelay) 1 else 0 }
-                "footswitch_a_reverb_ir" -> { p.swAReverbIr = num > 0.5; 0x0C to if (p.swAReverbIr) 1 else 0 }
+                "footswitch_c_preamp" -> { p.swCPreamp = num > 0.5; 0x0C to if (p.swCPreamp) 1 else 0 }
                 else -> null
             }
             if (pair == null) return JSONObject().put("ok", true).toString()

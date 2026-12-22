@@ -382,7 +382,8 @@ class TestPedalboardBuilder(unittest.TestCase):
         self.assertEqual(encode_knob_for_live_ram("type_slot", 8), (0x00, 7))
         self.assertEqual(encode_knob_for_live_ram("ir_cab_slot", 3), (0x09, 2))
         self.assertEqual(encode_knob_for_live_ram("mod", 50), (0x08, 8))
-        self.assertEqual(encode_knob_for_live_ram("footswitch_c_preamp", True), (0x0A, 1))
+        self.assertEqual(encode_knob_for_live_ram("footswitch_a_reverb_ir", True), (0x0A, 1))
+        self.assertEqual(encode_knob_for_live_ram("footswitch_c_preamp", True), (0x0C, 1))
 
 
 class TestAssetStore(unittest.TestCase):

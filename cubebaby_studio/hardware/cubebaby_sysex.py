@@ -37,9 +37,9 @@ PARAM_RANGES: Dict[int, int] = {
     0x07: 127,  # DELAY TIME (0..127)
     0x08: 15,   # MOD (0..6 Chorus, 7..8 OFF, 9..15 Phaser)
     0x09: 8,    # IR CAB (0=OFF, 1..8 IRs)
-    0x0A: 1,    # Módulo C (PREAMP enable)
+    0x0A: 1,    # Módulo A (REVERB+IR enable)
     0x0B: 1,    # Módulo B (MOD+DELAY enable)
-    0x0C: 1,    # Módulo A (REVERB+IR enable)
+    0x0C: 1,    # Módulo C (PREAMP enable)
 }
 
 
@@ -145,9 +145,9 @@ def patch_to_slot_bytes(patch: CubeBabyPatch) -> bytes:
     raw16[0x07] = _scale_pct_to_hw(p.delay_time, PARAM_RANGES[0x07])
     raw16[0x08] = mod_hw
     raw16[0x09] = clamp_int(p.ir_cab_slot - 1, 0, 8, 0)
-    raw16[0x0A] = 1 if p.footswitch_c_preamp else 0
+    raw16[0x0A] = 1 if p.footswitch_a_reverb_ir else 0
     raw16[0x0B] = 1 if p.footswitch_b_mod_delay else 0
-    raw16[0x0C] = 1 if p.footswitch_a_reverb_ir else 0
+    raw16[0x0C] = 1 if p.footswitch_c_preamp else 0
     return bytes(raw16)
 
 
@@ -168,9 +168,9 @@ def slot_bytes_to_patch(raw16: bytes) -> CubeBabyPatch:
         delay_time=_scale_hw_to_pct(raw16[0x07], PARAM_RANGES[0x07]),
         mod=mod_pct,
         ir_cab_slot=clamp_int(raw16[0x09] + 1, 1, 9, 1),
-        footswitch_c_preamp=bool(raw16[0x0A]),
+        footswitch_a_reverb_ir=bool(raw16[0x0A]),
         footswitch_b_mod_delay=bool(raw16[0x0B]),
-        footswitch_a_reverb_ir=bool(raw16[0x0C]),
+        footswitch_c_preamp=bool(raw16[0x0C]),
     ).validate()
 
 
@@ -424,9 +424,9 @@ KNOB_TO_LIVE_PARAM: Dict[str, Tuple[int, int]] = {
     "delay_time": (0x07, 127),
     "mod": (0x08, 15),
     "ir_cab_slot": (0x09, 8),
-    "footswitch_c_preamp": (0x0A, 1),
+    "footswitch_a_reverb_ir": (0x0A, 1),
     "footswitch_b_mod_delay": (0x0B, 1),
-    "footswitch_a_reverb_ir": (0x0C, 1),
+    "footswitch_c_preamp": (0x0C, 1),
 }
 
 
