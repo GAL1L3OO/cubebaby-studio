@@ -1,0 +1,729 @@
+/* =========================================================================
+   CUBEBABY STUDIO — ANDROID MOBILE-FIRST PRO-AUDIO DESIGN SYSTEM
+   Task ID: CUBEBABY-ANDROID-UX-001
+   Scoped strictly to body.android-mobile (zero impact on Windows Desktop)
+   ========================================================================= */
+
+body.android-mobile {
+  background: #101113;
+  color: #F0F1F2;
+  font-family: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  padding-top: 56px;
+  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+}
+
+body.android-mobile[data-theme="light"] {
+  background: #ECEEF1;
+  color: #181B20;
+}
+
+/* Hide desktop shell chrome on Android */
+body.android-mobile .sidebar,
+body.android-mobile .topbar,
+body.android-mobile .status-bar {
+  display: none !important;
+}
+
+body.android-mobile .app-shell,
+body.android-mobile .app-shell.sidebar-collapsed {
+  display: block;
+  min-height: auto;
+  background: transparent;
+}
+
+body.android-mobile .app-main-col {
+  min-height: auto;
+}
+
+body.android-mobile .container {
+  max-width: 100%;
+  width: 100%;
+  padding: 12px 14px 20px;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+/* ==================== 1. COMPACT MOBILE HEADER ==================== */
+.m-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  padding: 0 12px 0 14px;
+  background: #17191D;
+  border-bottom: 1px solid #30353D;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 60;
+}
+
+body.android-mobile[data-theme="light"] .m-header {
+  background: #F5F6F8;
+  border-bottom-color: #CDD3DC;
+}
+
+.m-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.m-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #1D2025;
+  border: 1px solid #30353D;
+  display: grid;
+  place-items: center;
+  color: #F0F1F2;
+  flex-shrink: 0;
+}
+
+body.android-mobile[data-theme="light"] .m-brand-mark {
+  background: #FFFFFF;
+  border-color: #CDD3DC;
+  color: #181B20;
+}
+
+.m-header-titles {
+  min-width: 0;
+}
+
+.m-header-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-header-sub {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #9299A3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.m-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.m-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #1D2025;
+  border: 1px solid #30353D;
+  color: #F0F1F2;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body.android-mobile[data-theme="light"] .m-status-chip {
+  background: #FFFFFF;
+  border-color: #CDD3DC;
+  color: #181B20;
+}
+
+.m-status-chip .m-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6A717B;
+}
+
+.m-status-chip.online .m-dot {
+  background: #55C78A;
+  box-shadow: 0 0 8px #55C78A;
+}
+
+.m-status-chip.possible .m-dot {
+  background: #E5B45D;
+}
+
+.m-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #1D2025;
+  border: 1px solid #30353D;
+  color: #9299A3;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+body.android-mobile[data-theme="light"] .m-icon-btn {
+  background: #FFFFFF;
+  border-color: #CDD3DC;
+  color: #535B66;
+}
+
+/* ==================== 2. PERSISTENT 5-TAB BOTTOM NAVIGATION ==================== */
+.m-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  min-height: 64px;
+  padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: #17191D;
+  border-top: 1px solid #30353D;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  z-index: 65;
+}
+
+body.android-mobile[data-theme="light"] .m-bottom-nav {
+  background: #F5F6F8;
+  border-top-color: #CDD3DC;
+}
+
+.m-nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #9299A3;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.m-nav-btn svg {
+  width: 21px;
+  height: 21px;
+}
+
+.m-nav-btn.active {
+  color: #E69A43;
+  background: rgba(230, 154, 67, 0.1);
+}
+
+.m-nav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 22%;
+  right: 22%;
+  height: 2.5px;
+  border-radius: 0 0 3px 3px;
+  background: #E69A43;
+}
+
+/* ==================== 3. VIEW VISIBILITY ROUTING ==================== */
+.m-screen {
+  display: none;
+  padding: 14px 14px 20px;
+}
+
+body.m-view-home #m-home-view { display: block; }
+body.m-view-more #m-more-view { display: block; }
+
+body.m-view-home .app-shell,
+body.m-view-more .app-shell {
+  display: none !important;
+}
+
+/* Pedal-only mode inside #tab-studio */
+body.m-view-pedal #tab-studio > .subtab-bar,
+body.m-view-pedal .studio-bottom-grid {
+  display: none !important;
+}
+
+/* AI-only mode inside #tab-studio */
+body.m-view-ai .signal-chain-panel,
+body.m-view-ai .pedal-chassis,
+body.m-view-ai .guide-panel {
+  display: none !important;
+}
+
+body.m-view-ai .studio-bottom-grid {
+  display: block !important;
+}
+
+/* ==================== 4. MOBILE STUDIO HOME DASHBOARD ==================== */
+.m-section-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #9299A3;
+  margin: 18px 2px 10px;
+  text-transform: uppercase;
+}
+
+.m-section-kicker:first-child {
+  margin-top: 2px;
+}
+
+.m-device-card {
+  background: #1D2025;
+  border: 1px solid #30353D;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+body.android-mobile[data-theme="light"] .m-device-card,
+body.android-mobile[data-theme="light"] .m-pedal-preview,
+body.android-mobile[data-theme="light"] .m-ws-card,
+body.android-mobile[data-theme="light"] .m-more-item {
+  background: #FFFFFF;
+  border-color: #CDD3DC;
+}
+
+.m-device-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.m-device-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-device-sub {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #9299A3;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-btn-sm {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid #E8A34D;
+  background: #E69A43;
+  color: #101113;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.m-pedal-preview {
+  background: linear-gradient(180deg, #22262D 0%, #171A1F 100%);
+  border: 1px solid #3D434E;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+body.android-mobile[data-theme="light"] .m-pedal-preview {
+  background: linear-gradient(180deg, #F8F9FA 0%, #E7EBF0 100%);
+}
+
+.m-pedal-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.m-slot-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(230, 154, 67, 0.16);
+  border: 1px solid #E69A43;
+  color: #E69A43;
+}
+
+.m-pedal-preview-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 10px;
+}
+
+.m-pedal-preview-sws {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m-mini-sw {
+  background: #14161A;
+  border: 1px solid #30353D;
+  border-radius: 8px;
+  padding: 8px 6px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #9299A3;
+}
+
+.m-mini-sw.on {
+  border-color: #E69A43;
+  color: #F0F1F2;
+}
+
+body.android-mobile[data-theme="light"] .m-mini-sw {
+  background: #EEF0F4;
+  color: #535B66;
+}
+
+body.android-mobile[data-theme="light"] .m-mini-sw.on {
+  color: #181B20;
+}
+
+/* Equal-height 2-column Workspaces Grid */
+.m-ws-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.m-ws-card {
+  background: #1D2025;
+  border: 1px solid #30353D;
+  border-radius: 10px;
+  padding: 14px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.08s ease;
+}
+
+.m-ws-card:active {
+  transform: scale(0.98);
+  border-color: #E69A43;
+}
+
+.m-ws-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #252930;
+  border: 1px solid #30353D;
+  display: grid;
+  place-items: center;
+  color: #E69A43;
+  margin-bottom: 10px;
+}
+
+body.android-mobile[data-theme="light"] .m-ws-icon {
+  background: #EFF1F4;
+  border-color: #CDD3DC;
+}
+
+.m-ws-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.m-ws-desc {
+  font-size: 12px;
+  color: #9299A3;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+/* ==================== 5. MORE HUB VIEW ==================== */
+.m-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-more-item {
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 14px;
+  background: #1D2025;
+  border: 1px solid #30353D;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.m-more-item:active {
+  border-color: #E69A43;
+}
+
+.m-more-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-more-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.m-more-sub {
+  font-size: 12px;
+  color: #9299A3;
+}
+
+/* ==================== 6. MOBILE PEDAL SIMULATOR & SIGNAL CHAIN ==================== */
+body.android-mobile .signal-chain-panel {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+body.android-mobile .signal-chain-panel .panel-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+body.android-mobile .chain-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+body.android-mobile .chain-actions .inline-select,
+body.android-mobile .chain-actions .live-sync-toggle {
+  grid-column: span 2;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.android-mobile .chain-actions .btn {
+  min-height: 44px;
+  font-size: 13px;
+  justify-content: center;
+}
+
+body.android-mobile .pedal-chassis {
+  padding: 14px 12px 16px;
+}
+
+body.android-mobile .pedal-header-bar {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 4px 10px;
+}
+
+body.android-mobile .pedal-groups-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body.android-mobile .knobs-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+  justify-items: center;
+}
+
+body.android-mobile .knob-unit {
+  min-width: 0;
+  width: 100%;
+  padding: 6px 4px;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 8px;
+}
+
+body.android-mobile .knob-dial-wrap,
+body.android-mobile .knob-dial {
+  width: 74px;
+  height: 74px;
+}
+
+body.android-mobile .knob-label {
+  font-size: 11.5px;
+}
+
+body.android-mobile .knob-readout {
+  font-size: 12px;
+  padding: 2px 8px;
+}
+
+body.android-mobile .scenes-tap-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+body.android-mobile .scenes-cluster,
+body.android-mobile .tap-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+body.android-mobile .scenes-cluster .btn,
+body.android-mobile .tap-cluster .btn {
+  min-height: 44px;
+  flex: 1 1 auto;
+}
+
+body.android-mobile .footswitch-bar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+body.android-mobile .footswitch {
+  padding: 12px 6px;
+  min-height: 104px;
+}
+
+body.android-mobile .footswitch .sw-label {
+  font-size: 10px;
+  text-align: center;
+}
+
+/* ==================== 7. MOBILE AI ENGINEER, PRESETS & WORKSPACES ==================== */
+body.android-mobile .panel {
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+body.android-mobile .panel-header {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+body.android-mobile .guitar-context-bar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+body.android-mobile select,
+body.android-mobile input[type="text"],
+body.android-mobile input[type="password"],
+body.android-mobile input[type="search"],
+body.android-mobile textarea {
+  min-height: 46px;
+  font-size: 15px;
+  width: 100%;
+  max-width: 100%;
+}
+
+body.android-mobile .btn {
+  min-height: 46px;
+  font-size: 14px;
+}
+
+body.android-mobile .subtab-bar {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.android-mobile .subtab-btn {
+  min-height: 42px;
+  flex: 1 0 auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+body.android-mobile .m-accordion-toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: #252930;
+  border: 1px solid #30353D;
+  color: #F0F1F2;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+body.android-mobile .m-collapsed {
+  display: none !important;
+}
+
+/* Full-width mobile grids for Presets, Rack, Recorder, IR/NAM, USB Lab */
+body.android-mobile .presets-grid,
+body.android-mobile .rack-grid,
+body.android-mobile .stompbox-grid,
+body.android-mobile .audit-grid,
+body.android-mobile .two-col-grid,
+body.android-mobile .studio-bottom-grid {
+  grid-template-columns: 1fr !important;
+}
+
+body.android-mobile .modal-card {
+  width: calc(100vw - 24px);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+/* ==================== 8. LANDSCAPE OPTIMIZATION ==================== */
+@media (orientation: landscape) and (min-width: 560px) {
+  body.android-mobile .m-ws-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  body.android-mobile .knobs-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  body.android-mobile .guitar-context-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

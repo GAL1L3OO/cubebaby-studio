@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         transport.connect()
 
         webView = findViewById(R.id.webView)
+        webView.setBackgroundColor(android.graphics.Color.parseColor("#101113"))
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -83,7 +84,10 @@ class MainActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = true
             useWideViewPort = true
-            loadWithOverviewMode = true
+            loadWithOverviewMode = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
         }
 
         webView.webViewClient = object : WebViewClient() {
