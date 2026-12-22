@@ -109,7 +109,9 @@
         return jsonResp(cat.manifest);
       }
       if (path === "/api/hardware/detect") {
-        return jsonResp(JSON.parse(native.getUsbStatusJson()));
+        const st = JSON.parse(native.getUsbStatusJson());
+        if (st.status !== "connected") native.connectUsb();
+        return jsonResp(st);
       }
       if (path === "/api/hardware/midi/ports") {
         return jsonResp(JSON.parse(native.getMidiPortsJson()));

@@ -35,10 +35,11 @@ jobs:
           name: CubeBabyStudio-Android-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to Release v1.8.0
+      - name: Attach APK to Release v2.0.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk CubeBabyStudio-Android-v1.8.0.apk
-          gh release upload v1.8.0 CubeBabyStudio-Android-v1.8.0.apk --clobber
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk CubeBabyStudio-Android-v2.0.0.apk
+          gh release view v2.0.0 >/dev/null 2>&1 || gh release create v2.0.0 --title "CubeBaby Studio v2.0.0" --notes-file docs/RELEASE_NOTES_v2.0.0.md || true
+          gh release upload v2.0.0 CubeBabyStudio-Android-v2.0.0.apk --clobber
 

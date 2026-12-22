@@ -43,6 +43,11 @@ class MainActivity : AppCompatActivity() {
             onStatus = { connected, label ->
                 usbConnected = connected
                 usbLabel = label
+                runOnUiThread {
+                    if (::webView.isInitialized) {
+                        webView.evaluateJavascript("window.dispatchEvent(new Event('android-usb-changed'));", null)
+                    }
+                }
             },
             onSysExFrame = { frame ->
                 val parsed = CubeBabySysEx.parsePresetsResponse(frame)
@@ -95,6 +100,11 @@ class MainActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidCubeBaby")
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        transport.connect()
     }
 
     override fun onDestroy() {
@@ -170,8 +180,8 @@ class MainActivity : AppCompatActivity() {
             return JSONObject().apply {
                 put("inputs", ins)
                 put("outputs", outs)
-                put("recommended_in", if (usbConnected) 0 else JSONObject.NULL)
-                put("recommended_out", if (usbConnected) 0 else JSONObject.NULL)
+                put("recommended_in_id", if (usbConnected) 0 else JSONObject.NULL)
+                put("recommended_out_id", if (usbConnected) 0 else JSONObject.NULL)
             }.toString()
         }
 
@@ -190,10 +200,10 @@ class MainActivity : AppCompatActivity() {
             val res = lastReadSlots ?: return JSONObject().put("ok", false).put("error", "Sem resposta SysEx da Cube Baby (confira o cabo OTG de dados).").toString()
             return JSONObject().apply {
                 put("ok", true)
-                put("slots", JSONObject().apply {
-                    put("A", patchToJson(res[0]))
-                    put("B", patchToJson(res[1]))
-                    put("C", patchToJson(res[2]))
+                put("presets", JSONObject().apply {
+                    put("A", JSONObject().put("patch", patchToJson(res[0])))
+                    put("B", JSONObject().put("patch", patchToJson(res[1])))
+                    put("C", JSONObject().put("patch", patchToJson(res[2])))
                 })
             }.toString()
         }

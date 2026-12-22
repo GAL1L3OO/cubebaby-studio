@@ -24,7 +24,15 @@ from typing import Any, Dict, List, Optional, Tuple
 # Assinaturas conhecidas verificadas para Cuvave / M-VAVE Cube Baby
 KNOWN_VID_PIDS: Dict[str, str] = {
     "301A:5555": "Cuvave / M-VAVE Cube Baby (SmartlinkTechnology USB Audio/MIDI)",
+    "4C4A:4155": "M-VAVE / Cuvave Cube Baby (JieLi JL_AUDIO USB Audio/MIDI)",
+    "301A:5556": "Cuvave / M-VAVE Cube Baby (Rev.2 Smartlink USB Audio/MIDI)",
+    "301A:5557": "Cuvave / M-VAVE Cube Baby AC/Bass (Smartlink USB Audio/MIDI)",
 }
+
+KNOWN_VENDOR_IDS: Tuple[str, ...] = (
+    "301A:",
+    "4C4A:",
+)
 
 CONFIRMED_NAME_TOKENS: Tuple[str, ...] = (
     "cube baby",
@@ -34,12 +42,21 @@ CONFIRMED_NAME_TOKENS: Tuple[str, ...] = (
     "m-vave",
     "mvave",
     "sinco",
+    "jl_audio",
+    "jieli",
 )
 
 POSSIBLE_NAME_TOKENS: Tuple[str, ...] = (
     "smartlinktechnology",
     "smartlink",
     "usb2.0 device",
+    "usb audio device",
+    "dispositivo de áudio usb",
+    "dispositivo de audio usb",
+    "usb-midi",
+    "usb midi",
+    "midiin2",
+    "ac69",
 )
 
 VID_PID_PATTERN = re.compile(r"VID_([0-9A-F]{4}).*?PID_([0-9A-F]{4})", re.IGNORECASE)
@@ -79,6 +96,10 @@ def classify_device(name: str, vid_pid: Optional[str] = None) -> Tuple[str, str]
 
     if norm_vp in KNOWN_VID_PIDS:
         return "confirmed", f"Hardware ID verificado ({norm_vp} — {KNOWN_VID_PIDS[norm_vp]})"
+
+    for vid_prefix in KNOWN_VENDOR_IDS:
+        if norm_vp.startswith(vid_prefix):
+            return "possible", f"Fabricante USB compatível com Cube Baby ({norm_vp})"
 
     for token in CONFIRMED_NAME_TOKENS:
         if token in norm_name:

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -35,3 +35,14 @@ jobs:
           name: CubeBabyStudio-windows
           path: dist/CubeBabyStudio.exe
           if-no-files-found: error
+
+      - name: Attach EXE to Release v2.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release view v2.0.0 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create v2.0.0 --title "CubeBaby Studio v2.0.0" --notes-file docs/RELEASE_NOTES_v2.0.0.md
+          }
+          gh release upload v2.0.0 dist/CubeBabyStudio.exe --clobber

@@ -407,9 +407,20 @@ async function checkCubeBabyUsb(manual = false) {
     if (!res.ok) return;
     const data = await res.json();
     renderUsbDetection(data);
-    const isNowConnected = data.status === "connected" || data.status === "possible";
-    if (isNowConnected && (!state.lastUsbConnected || !state.autoSyncedUsbOnce)) {
-      await autoConnectCubeBabyDirect();
+    let isNowConnected = data.status === "connected" || data.status === "possible";
+    const hasAnyMidiPort = Array.isArray(data.midi_interfaces) && data.midi_interfaces.some((n) => !String(n).toLowerCase().includes("microsoft gs wavetable"));
+    if ((isNowConnected || hasAnyMidiPort) && (!state.lastUsbConnected || !state.autoSyncedUsbOnce)) {
+      const sysexOk = await autoConnectCubeBabyDirect();
+      if (sysexOk) {
+        isNowConnected = true;
+        const pill = document.getElementById("usb-pill");
+        const pillText = document.getElementById("usb-pill-text");
+        if (pill && pillText) {
+          pill.classList.remove("offline", "possible");
+          pill.classList.add("online");
+          pillText.textContent = "Cube Baby USB: Conectada (SysEx)";
+        }
+      }
     } else if (!isNowConnected && state.lastUsbConnected) {
       state.autoSyncedUsbOnce = false;
       state.usbLiveSync = false;
@@ -3784,3 +3795,5 @@ function initV18Features() {
     else if (e.key === "Escape") toggleStageMode(false);
   });
 }
+
+window.addEventListener("android-usb-changed", () => { state.autoSyncedUsbOnce = false; checkCubeBabyUsb(false); });

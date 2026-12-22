@@ -23,6 +23,8 @@ class UsbMidiTransport(
         const val ACTION_USB_PERMISSION = "com.cubebaby.studio.USB_PERMISSION"
         const val CUBE_VID = 0x301A
         const val CUBE_PID = 0x5555
+        const val JIELI_VID = 0x4C4A
+        const val JIELI_PID = 0x4155
     }
 
     private val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -60,6 +62,9 @@ class UsbMidiTransport(
                     onLog("Permissão USB negada. Tentando Android MidiManager...")
                     tryAndroidMidiFallback()
                 }
+            } else if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+                onLog("Cabo USB OTG conectado! Tentando abrir...")
+                connect()
             } else if (intent?.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
                 disconnect()
                 onStatus(false, "Cube Baby desconectada")
@@ -71,6 +76,7 @@ class UsbMidiTransport(
         if (receiverRegistered) return
         val filter = IntentFilter().apply {
             addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         if (Build.VERSION.SDK_INT >= 33) {
@@ -97,7 +103,8 @@ class UsbMidiTransport(
             onLog(" • ${d.productName ?: d.deviceName} VID=${String.format("%04X", d.vendorId)} PID=${String.format("%04X", d.productId)} ifaces=${d.interfaceCount}")
         }
 
-        val target = devices.firstOrNull { it.vendorId == CUBE_VID && it.productId == CUBE_PID }
+        val target = devices.firstOrNull { (it.vendorId == CUBE_VID && it.productId == CUBE_PID) || (it.vendorId == JIELI_VID && it.productId == JIELI_PID) }
+            ?: devices.firstOrNull { it.vendorId == CUBE_VID || it.vendorId == JIELI_VID }
             ?: devices.firstOrNull { findMidiInterface(it) != null }
 
         if (target != null) {
@@ -106,7 +113,8 @@ class UsbMidiTransport(
             } else {
                 onLog("Solicitando permissão USB OTG...")
                 val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-                val pi = PendingIntent.getBroadcast(context, 0, Intent(ACTION_USB_PERMISSION), flags)
+                val permIntent = Intent(ACTION_USB_PERMISSION).setPackage(context.packageName)
+                val pi = PendingIntent.getBroadcast(context, 0, permIntent, flags)
                 usbManager.requestPermission(target, pi)
             }
         } else {
