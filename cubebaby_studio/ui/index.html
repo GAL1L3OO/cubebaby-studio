@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
@@ -38,19 +38,14 @@
 
       <div class="sidebar-section-label">WORKSPACES</div>
       <nav class="sidebar-nav" role="tablist" aria-label="Workspaces">
-        <button class="nav-item tab-btn active" data-tab="studio" data-workspace-title="Studio & AI" data-workspace-sub="Simulador Físico Cube Baby • Engenheiro de Timbres" title="Studio & AI">
+        <button class="nav-item tab-btn active" data-tab="studio" data-workspace-title="Pedal" data-workspace-sub="Controle Físico USB-MIDI • Cuvave / M-VAVE Cube Baby" title="Pedal">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="2.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="12.5" cy="8" r="1.5"/><path d="M6.5 13.5h7"/></svg>
-          <span class="nav-label">Studio &amp; AI</span>
+          <span class="nav-label">Pedal</span>
         </button>
 
-        <button class="nav-item tab-btn" data-tab="hybrid" data-workspace-title="Live Pedal & DSP Rack" data-workspace-sub="Cadeia DSP 48kHz • Stompboxes • Looper • Backing Track" title="Live Pedal & DSP Rack">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h14M3 10h14M3 14h14"/><circle cx="7" cy="6" r="1.5" fill="currentColor"/><circle cx="13" cy="10" r="1.5" fill="currentColor"/><circle cx="9" cy="14" r="1.5" fill="currentColor"/></svg>
-          <span class="nav-label">Live Pedal &amp; DSP</span>
-        </button>
-
-        <button class="nav-item tab-btn" data-tab="tuner" data-workspace-title="Stage Mode & Tuner" data-workspace-sub="Afinador Cromático de Precisão • Floorboard ao Vivo" title="Stage Mode & Tuner">
+        <button class="nav-item tab-btn" data-tab="tuner" data-workspace-title="Palco & Afinador" data-workspace-sub="Afinador Cromático de Precisão • Floorboard ao Vivo" title="Palco & Afinador">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14a7 7 0 0 1 14 0"/><path d="M10 14l3-6"/><circle cx="10" cy="14" r="1.5"/></svg>
-          <span class="nav-label">Stage Mode</span>
+          <span class="nav-label">Palco &amp; Afinador</span>
         </button>
 
         <button class="nav-item tab-btn" data-tab="recorder" data-sub="sub-rec-main" data-workspace-title="Recording Studio" data-workspace-sub="Gravador USB-Audio DAW • Capturas WAV" title="Recording Studio">
@@ -63,19 +58,18 @@
           <span class="nav-label">IR &amp; NAM Studio</span>
         </button>
 
-        <button class="nav-item tab-btn" data-tab="library" data-sub="sub-lib-presets" data-workspace-title="Preset Library" data-workspace-sub="Banco SQLite • Pacotes de Artistas • Comunidade" title="Preset Library">
+        <button class="nav-item tab-btn" data-tab="library" data-sub="sub-lib-presets" data-workspace-title="Presets" data-workspace-sub="Banco SQLite • Pacotes de Artistas" title="Presets">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h12M4 9.5h12M4 14.5h8"/></svg>
-          <span class="nav-label">Preset Library</span>
+          <span class="nav-label">Presets</span>
           <span id="preset-count-badge" class="badge">0</span>
-        </button>
-
-        <button class="nav-item tab-btn" data-tab="library" data-sub="sub-lib-hardware" data-workspace-title="USB & MIDI Laboratory" data-workspace-sub="Diagnóstico Hardware • Monitor SysEx • Auditoria" title="USB & MIDI Laboratory">
-          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="8" height="6" rx="1"/><path d="M10 9v8M7 14h6"/><circle cx="10" cy="17" r="1"/></svg>
-          <span class="nav-label">USB &amp; MIDI Lab</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
+        <button class="nav-item tab-btn" data-tab="library" data-sub="sub-lib-hardware" data-workspace-title="Diagnóstico USB-MIDI" data-workspace-sub="Status Hardware • Sonda SysEx" title="Diagnóstico USB-MIDI" style="margin-bottom:6px">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="8" height="6" rx="1"/><path d="M10 9v8M7 14h6"/><circle cx="10" cy="17" r="1"/></svg>
+          <span class="nav-label">Diagnóstico USB</span>
+        </button>
         <button id="btn-stage-open-top" class="sidebar-action-btn accent-stage" type="button" title="Abrir Modo Palco em Tela Cheia (Tecla F)">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4h4M17 8V4h-4M3 12v4h4M17 12v4h-4"/></svg>
           <span class="nav-label">Palco Fullscreen</span>
@@ -92,8 +86,8 @@
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
           </button>
           <div class="workspace-heading">
-            <h2 id="workspace-title">Studio &amp; AI</h2>
-            <span id="workspace-subtitle" class="workspace-sub">Simulador Físico Cube Baby • Engenheiro de Timbres</span>
+            <h2 id="workspace-title">Pedal</h2>
+            <span id="workspace-subtitle" class="workspace-sub">Controle Físico USB-MIDI • Cuvave / M-VAVE Cube Baby</span>
           </div>
         </div>
 
@@ -106,10 +100,6 @@
             <span class="dot"></span>
             <span id="usb-pill-text">Cube Baby USB: escaneando...</span>
           </button>
-          <button id="ai-pill" class="status-pill offline clickable" title="Clique para configurar o Agente de IA Online (Gemini, Groq ou OpenAI)">
-            <span class="dot"></span>
-            <span id="ai-pill-text">IA Online: configurar</span>
-          </button>
           <button id="btn-theme-toggle" class="icon-pill clickable" title="Alternar entre Dark Studio e Light Studio">
             <span id="theme-icon">☀</span>
             <span id="theme-label">Light</span>
@@ -120,36 +110,30 @@
       <main class="container">
     <!-- ==================== TAB 1: ESTÚDIO & IA ==================== -->
     <section id="tab-studio" class="tab-panel active">
-      <div class="subtab-bar" data-subtab-group="studio">
-        <button type="button" class="subtab-btn active" data-subtarget="sub-studio-pedal">Pedal &amp; Engenheiro IA</button>
-        <button type="button" class="subtab-btn" data-subtarget="sub-studio-chat">Chat Contínuo IA</button>
-      </div>
       <div id="sub-studio-pedal" class="subtab-panel active">
       <!-- Cadeia de Sinal em Tempo Real -->
       <section class="panel signal-chain-panel">
         <div class="panel-header">
           <div>
-            <h2>CADEIA DE SINAL FIXA DO HARDWARE</h2>
-            <span class="hint">Ordem física imutável do Cube Baby — atualizada em tempo real</span>
+            <h2>CADEIA DE SINAL DO HARDWARE</h2>
+            <span class="hint">Sincronizado com os slots A, B e C da Cube Baby</span>
           </div>
           <div class="chain-actions">
             <label class="inline-select">
-              Slot físico alvo:
+              Slot:
               <select id="target-slot-select">
-                <option value="A">Preset A</option>
-                <option value="B">Preset B</option>
-                <option value="C">Preset C</option>
+                <option value="A">Slot A</option>
+                <option value="B">Slot B</option>
+                <option value="C">Slot C</option>
               </select>
             </label>
             <label class="live-sync-toggle" title="Quando ativado, girar qualquer knob envia o comando RAM em tempo real para a Cube Baby via USB">
               <input type="checkbox" id="toggle-usb-live-sync" />
-              <span>USB Live Sync</span>
+              <span>Ao Vivo (USB)</span>
             </label>
-            <button id="btn-write-usb-pedal" class="btn btn-primary btn-sm" title="Grava o preset atual diretamente na Flash da Cube Baby via USB-MIDI (Read-Modify-Write)">Gravar na Cube Baby (USB)</button>
-            <button id="btn-read-usb-pedal" class="btn btn-ghost btn-sm" title="Lê o preset salvo no slot selecionado diretamente da Cube Baby via USB-MIDI">Ler da Cube Baby (USB)</button>
-            <button id="btn-save-current-pedal" class="btn btn-ghost btn-sm">Salvar na Biblioteca</button>
-            <button id="btn-ab-compare" class="btn btn-ghost btn-sm" title="Salva um snapshot e alterna A/B para comparar o timbre anterior com o atual">Comparar A/B</button>
-            <button id="btn-reset-pedal" class="btn btn-ghost btn-sm">Zerar (Clean)</button>
+            <button id="btn-read-usb-pedal" class="btn btn-ghost btn-sm" title="Lê os presets salvos na Cube Baby via USB-MIDI">Ler USB</button>
+            <button id="btn-write-usb-pedal" class="btn btn-primary btn-sm" title="Grava o preset atual na Flash da Cube Baby via USB-MIDI">Salvar Flash</button>
+            <button id="btn-save-current-pedal" class="btn btn-ghost btn-sm">Salvar Preset</button>
           </div>
         </div>
         <div id="signal-chain-strip" class="signal-chain-strip"></div>
@@ -218,573 +202,36 @@
         </div>
 
 
-        <!-- 4 Cenas Rápidas + Tap Tempo BPM (Estilo UltraRig via USB Live Sync) -->
-        <div class="scenes-tap-bar">
-          <div class="scenes-cluster">
-            <span class="mono-tag">4 CENAS:</span>
-            <button type="button" class="btn btn-ghost btn-sm scene-btn active" data-scene="0">Cena 1</button>
-            <button type="button" class="btn btn-ghost btn-sm scene-btn" data-scene="1">Cena 2</button>
-            <button type="button" class="btn btn-ghost btn-sm scene-btn" data-scene="2">Cena 3</button>
-            <button type="button" class="btn btn-ghost btn-sm scene-btn" data-scene="3">Cena 4</button>
-            <button type="button" id="btn-save-scene" class="btn btn-primary btn-sm" title="Salva o estado atual dos knobs na cena selecionada">Gravar na Cena</button>
-          </div>
+        <!-- Tap Tempo BPM -->
+        <div class="scenes-tap-bar" style="justify-content:flex-end">
           <div class="tap-cluster">
             <button type="button" id="btn-tap-tempo" class="btn btn-ghost btn-sm" title="Clique no ritmo da música para ajustar o knob TIME do Delay automaticamente">TAP TEMPO</button>
             <span id="tap-bpm-readout" class="mono-tag highlight">120 BPM</span>
           </div>
         </div>
 
-        <!-- 3 Footswitches Físicos (C, B, A como no painel frontal) -->
+        <!-- 3 Footswitches Físicos (A, B, C na ordem física real da Cube Baby) -->
         <div class="footswitch-bar">
-          <button class="footswitch active" id="sw-c" data-switch="footswitch_c_preamp">
+          <button class="footswitch active" id="sw-a" data-switch="footswitch_a_reverb_ir">
             <span class="sw-led"></span>
-            <span class="sw-cap">C</span>
-            <span class="sw-label">PREAMP</span>
+            <span class="sw-cap">A</span>
+            <span class="sw-label">REVERB + IR</span>
           </button>
           <button class="footswitch active" id="sw-b" data-switch="footswitch_b_mod_delay">
             <span class="sw-led"></span>
             <span class="sw-cap">B</span>
             <span class="sw-label">MOD + DELAY</span>
           </button>
-          <button class="footswitch active" id="sw-a" data-switch="footswitch_a_reverb_ir">
+          <button class="footswitch active" id="sw-c" data-switch="footswitch_c_preamp">
             <span class="sw-led"></span>
-            <span class="sw-cap">A</span>
-            <span class="sw-label">REVERB + IR</span>
+            <span class="sw-cap">C</span>
+            <span class="sw-label">PREAMP</span>
           </button>
         </div>
       </section>
-
-      <!-- Grade Inferior: Engenheiro Conversacional + Guia Físico -->
-      <div class="studio-bottom-grid">
-        <!-- Engenheiro de Timbres -->
-        <section class="panel engineer-panel">
-          <div class="panel-header">
-            <div>
-              <h2>ENGENHEIRO DE TIMBRES VIRTUAL</h2>
-              <span class="hint">Informe música, artista, solo ou estilo — compensação automática pelo seu instrumento</span>
-            </div>
-          </div>
-
-          <div class="guitar-context-bar">
-            <label>
-              Modelo de Guitarra
-              <select id="ctx-guitar-model">
-                <option value="Gibson / Epiphone Les Paul">Gibson / Epiphone Les Paul (Humbucker)</option>
-                <option value="Fender Stratocaster (SSS)">Fender Stratocaster SSS (Single-Coil)</option>
-                <option value="Stratocaster HSS (Superstrat)">Stratocaster HSS (Superstrat)</option>
-                <option value="Fender Telecaster">Fender Telecaster (Single-Coil)</option>
-                <option value="Ibanez RG / Jackson">Ibanez RG / Jackson (High Output)</option>
-                <option value="ESP / Schecter (EMG Ativo)">ESP / Schecter (EMG Ativo)</option>
-                <option value="Gibson SG">Gibson SG (Humbucker)</option>
-                <option value="Les Paul Special / Casino (P90)">Les Paul Special / Casino (P90)</option>
-                <option value="Semi-Acústica ES-335">Semi-Acústica ES-335</option>
-              </select>
-            </label>
-            <label>
-              Captador
-              <select id="ctx-pickup-type">
-                <option value="humbucker">Humbucker</option>
-                <option value="single_coil">Single-Coil</option>
-                <option value="p90">P90</option>
-                <option value="active_humbucker">Humbucker Ativo (EMG)</option>
-              </select>
-            </label>
-            <label>
-              Posição Seletor
-              <select id="ctx-pickup-position">
-                <option value="bridge">Ponte (Bridge)</option>
-                <option value="neck">Braço (Neck)</option>
-                <option value="middle">Meio (Middle)</option>
-                <option value="bridge_middle">Ponte + Meio</option>
-                <option value="neck_middle">Braço + Meio</option>
-              </select>
-            </label>
-            <label>
-              Afinação
-              <select id="ctx-tuning">
-                <option value="E Standard">E Standard</option>
-                <option value="Eb Standard (1/2 tom abaixo)">Eb Standard (-1/2 tom)</option>
-                <option value="D Standard">D Standard</option>
-                <option value="Drop D">Drop D</option>
-                <option value="Drop C">Drop C</option>
-              </select>
-            </label>
-            <label>
-              Motor IA
-              <select id="ctx-engine-mode">
-                <option value="auto">Auto (Catálogo → IA Online)</option>
-                <option value="cloud">Sempre IA Online (Nuvem)</option>
-                <option value="offline">Somente Offline</option>
-              </select>
-            </label>
-            <label>
-              Agente Online
-              <button type="button" id="btn-open-ai-config" class="btn btn-ghost btn-sm" style="height:34px">Configurar API Key</button>
-            </label>
-          </div>
-
-          <div class="quick-prompts">
-            <span class="quick-label">Referências rápidas:</span>
-            <button class="chip" data-prompt="Quero configurar meu Cube Baby para tocar o solo de November Rain">November Rain</button>
-            <button class="chip" data-prompt="Quero configurar meu Cube Baby para tocar Estranged">Estranged (Solo)</button>
-            <button class="chip" data-prompt="Quero o timbre do solo de Hotel California">Hotel California</button>
-            <button class="chip" data-prompt="Solo de Comfortably Numb do Pink Floyd">Comfortably Numb</button>
-            <button class="chip" data-prompt="Solo de Still Loving You do Scorpions">Still Loving You</button>
-            <button class="chip" data-prompt="Nothing Else Matters intro limpa">Nothing Else Matters</button>
-            <button class="chip" data-prompt="Timbre post-punk de Molchat Doma Sudno">Molchat Doma</button>
-            <button class="chip" data-prompt="Solo de Kino Gruppa Krovi">Kino</button>
-          </div>
-
-          <form id="engineer-form" class="engineer-form">
-            <input
-              id="engineer-query"
-              type="text"
-              placeholder='Ex.: "Quero configurar meu Cube Baby para tocar o solo de November Rain"'
-              autocomplete="off"
-              required
-            />
-            <button type="submit" id="btn-generate-tone" class="btn btn-primary">Analisar &amp; Configurar</button>
-          </form>
-
-          <div id="engineer-output" class="engineer-output empty-state">
-            Digite uma música, artista ou solo acima para receber análise completa do timbre, compensações reais para o Cuvave Cube Baby e instruções passo a passo.
-          </div>
-        </section>
-
-        <!-- Guia Físico em Tempo Real -->
-        <aside class="panel physical-guide-panel">
-          <div class="panel-header">
-            <div>
-              <h2>REPRODUÇÃO NO PEDAL FÍSICO</h2>
-              <span class="hint">Atualizado automaticamente conforme você gira os knobs</span>
-            </div>
-          </div>
-          <ol id="live-physical-steps" class="physical-steps-list"></ol>
-          <div class="usb-honesty-box">
-            <strong>Integração USB / CubeSuite:</strong>
-            <p>
-              <strong>Modo Direto Cube Baby Ativo (Substitui o CubeSuite):</strong> assim que a pedaleira é detectada na USB (<code>VID_301A&amp;PID_5555</code>), o app carrega automaticamente os 3 presets (A/B/C) da Flash e ativa o envio em tempo real. Feche outros apps MIDI/DAWs se a porta estiver ocupada.
-            </p>
-          </div>
-        </aside>
-      </div>
-          </div><!-- /sub-studio-pedal -->
-      <div id="sub-studio-chat" class="subtab-panel">
-        <section class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>CHAT COM O ENGENHEIRO DE TIMBRES (GEMINI / IA ONLINE)</h2>
-            <span class="hint">Peça dicas de equalização, correção de timbre estridente/abafado e recomendações prontas para sua Cube Baby</span>
-          </div>
-          <button id="btn-chat-clear" class="btn btn-ghost btn-sm">Limpar Conversa</button>
-        </div>
-
-        <div class="quick-prompts">
-          <span class="quick-label">Perguntas rápidas:</span>
-          <button class="chip" data-chat-q="Meu solo está ficando estridente na minha guitarra, como suavizar na Cube Baby?">Suavizar timbre estridente</button>
-          <button class="chip" data-chat-q="Monte uma sugestão de timbre versátil para tocar rock clássico ao vivo com bom sustain.">Timbre rock clássico ao vivo</button>
-          <button class="chip" data-chat-q="Qual a melhor combinação de Preamp + IR Cab da Cube Baby para metal pesado sem embolar graves?">Metal sem embolar graves</button>
-          <button class="chip" data-chat-q="Como deixar meu som limpo mais encorpado para arpejos e baladas na Cube Baby?">Clean encorpado p/ arpejos</button>
-        </div>
-
-        <div id="chat-messages-box" class="chat-messages-box">
-          <div class="chat-bubble assistant">
-            <strong>Engenheiro Gemini:</strong> Olá! Estou vendo a sua guitarra e os knobs atuais da sua Cube Baby virtual. Me pergunte qualquer dúvida de timbre ou peça para eu ajustar e sugerir uma configuração pronta para gravar na pedaleira!
-          </div>
-        </div>
-
-        <form id="chat-form" class="engineer-form" style="margin-top:12px;margin-bottom:0">
-          <input id="chat-input" type="text" placeholder="Ex.: Como deixar o solo de November Rain mais encorpado na minha Stratocaster?" autocomplete="off" required />
-          <button type="submit" id="btn-chat-send" class="btn btn-primary">Enviar para Gemini</button>
-        </form>
-      </section>
-      </div>
+      </div><!-- /sub-studio-pedal -->
     </section>
 
-    <!-- ==================== TAB 2: PEDAIS & RACK AO VIVO ==================== -->
-    <section id="tab-hybrid" class="tab-panel">
-      <div class="subtab-bar" data-subtab-group="hybrid">
-        <button type="button" class="subtab-btn active" data-subtarget="sub-hybrid-rack">Rack DSP &amp; Looper</button>
-        <button type="button" class="subtab-btn" data-subtarget="sub-hybrid-pedals">Pedais Stompbox &amp; Banco A/B/C</button>
-        <button type="button" class="subtab-btn" data-subtarget="sub-hybrid-backing">Backing Track &amp; Metrônomo</button>
-      </div>
-      <div id="sub-hybrid-pedals" class="subtab-panel">
-      <section class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>CONSTRUTOR DE PEDALEIRA PERSONALIZADA (STOMPBOX BUILDER)</h2>
-            <span class="hint">Combine efeitos clássicos de pedais, ajuste o timbre fino e grave direto na sua Cube Baby</span>
-          </div>
-          <div class="chain-actions">
-            <label class="live-sync-toggle" title="Envia automaticamente cada pedal ou rig clicado para o Simulador e Cube Baby (USB Live Sync)">
-              <input type="checkbox" id="cb-auto-live-apply" checked />
-              <span>Aplicar ao Clicar</span>
-            </label>
-            <button id="btn-custom-apply" class="btn btn-ghost btn-sm">Aplicar no Simulador</button>
-            <button id="btn-custom-save-lib" class="btn btn-ghost btn-sm">Salvar na Biblioteca</button>
-            <button id="btn-custom-flash-usb" class="btn btn-primary btn-sm">Gravar na Cube Baby (Slot Alvo)</button>
-          </div>
-        </div>
-
-        <div class="guitar-context-bar" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom:12px;">
-          <label>
-            Pedaleira Extra (Perfil de Referência)
-            <select id="cb-extra-pedalboard">
-              <option value="">-- Escolha uma Pedaleira Extra --</option>
-            </select>
-          </label>
-          <label>
-            Amp / Preamp Direto (Opcional: sobrescreve TYPE)
-            <select id="cb-amp-override">
-              <option value="">Automático do Pedal escolhido</option>
-            </select>
-          </label>
-          <label>
-            Modelo de Guitarra (sincronizado)
-            <select id="cb-guitar-mirror">
-              <option value="Gibson / Epiphone Les Paul">Gibson / Epiphone Les Paul</option>
-              <option value="Fender Stratocaster (SSS)">Fender Stratocaster (SSS)</option>
-              <option value="Stratocaster HSS (Superstrat)">Stratocaster HSS (Superstrat)</option>
-              <option value="Fender Telecaster">Fender Telecaster</option>
-              <option value="Ibanez RG / Jackson">Ibanez RG / Jackson</option>
-              <option value="ESP / Schecter (EMG Ativo)">ESP / Schecter (EMG Ativo)</option>
-              <option value="Gibson SG">Gibson SG</option>
-              <option value="Les Paul Special / Casino (P90)">Les Paul Special / Casino (P90)</option>
-              <option value="Semi-Acústica ES-335">Semi-Acústica ES-335</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="quick-prompts" id="modded-rigs-bar" style="margin-bottom:14px">
-          <span class="quick-label">Rigs Modificados (1-Clique):</span>
-        </div>
-
-        <div id="visual-stompbox-strip" class="visual-stompbox-strip"></div>
-
-        <div class="stompbox-builder-grid">
-          <div class="stomp-col">
-            <div class="stomp-title">1. AMP / DRIVE</div>
-            <select id="cb-amp-drive" size="8" class="stomp-listbox"></select>
-          </div>
-          <div class="stomp-col">
-            <div class="stomp-title">2. MODULAÇÃO (CHORUS OU PHASER)</div>
-            <select id="cb-modulation" size="5" class="stomp-listbox"></select>
-            <div class="stomp-title" style="margin-top:12px">3. DELAY</div>
-            <select id="cb-delay" size="5" class="stomp-listbox"></select>
-          </div>
-          <div class="stomp-col">
-            <div class="stomp-title">4. REVERB</div>
-            <select id="cb-reverb" size="5" class="stomp-listbox"></select>
-            <div class="stomp-title" style="margin-top:12px">5. GABINETE IR CAB</div>
-            <select id="cb-ir-cab" size="5" class="stomp-listbox"></select>
-          </div>
-        </div>
-
-        <div class="fine-tune-bar">
-          <label>
-            Ajuste Fino GAIN (<span id="ft-gain-val">0</span>%)
-            <input id="ft-gain" type="range" min="-35" max="35" step="1" value="0" />
-          </label>
-          <label>
-            Ajuste Fino TONE (<span id="ft-tone-val">0</span>%)
-            <input id="ft-tone" type="range" min="-35" max="35" step="1" value="0" />
-          </label>
-          <label>
-            Ajuste Fino AMBIÊNCIA (<span id="ft-amb-val">0</span>%)
-            <input id="ft-amb" type="range" min="-25" max="25" step="1" value="0" />
-          </label>
-          <label>
-            VOLUME (<span id="ft-vol-val">72</span>%)
-            <input id="ft-vol" type="range" min="10" max="100" step="1" value="72" />
-          </label>
-        </div>
-
-        <div id="custom-compile-preview" class="engineer-output" style="margin-top:12px"></div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>GERENCIADOR DE BANCO FÍSICO DA CUBE BABY (SLOTS A / B / C)</h2>
-            <span class="hint">Leia os 3 presets da sua pedaleira, monte seu set completo e grave os 3 slots juntos na Flash</span>
-          </div>
-          <div class="chain-actions">
-            <button id="btn-bank-read-all" class="btn btn-ghost btn-sm">Ler Banco A/B/C da Cube Baby</button>
-            <button id="btn-bank-backup-json" class="btn btn-ghost btn-sm">Backup Banco (.json)</button>
-            <label class="btn btn-ghost btn-sm file-btn">Restaurar Banco (.json)<input id="input-bank-restore-json" type="file" accept=".json,application/json" hidden /></label>
-            <button id="btn-bank-write-all" class="btn btn-primary btn-sm">Gravar Banco Completo (A+B+C) na Cube Baby</button>
-          </div>
-        </div>
-        <div id="bank-slots-grid" class="bank-slots-grid"></div>
-      </section>
-          </div><!-- /sub-hybrid-pedals -->
-      <div id="sub-hybrid-rack" class="subtab-panel active">
-        <section class="panel" style="margin-bottom:14px">
-          <div class="panel-header">
-            <div>
-              <h2>PRESETS DO RACK &amp; LOOPER DE PRÁTICA (48kHz)</h2>
-              <span class="hint">Salve seus timbres do Rack DSP e grave bases para solar por cima (Atalho: L)</span>
-            </div>
-            <div class="chain-actions">
-              <select id="rack-preset-select" title="Carregar preset pronto do Rack DSP">
-                <option value="">-- Presets do Rack --</option>
-              </select>
-              <button id="btn-rack-save-preset" type="button" class="btn btn-ghost btn-sm">Salvar Preset do Rack</button>
-            </div>
-          </div>
-          <div class="looper-bar">
-            <button id="btn-looper-rec" type="button" class="btn btn-primary btn-sm">Gravar / Overdub Loop (L)</button>
-            <button id="btn-looper-play" type="button" class="btn btn-ghost btn-sm" disabled>Play / Stop (P)</button>
-            <button id="btn-looper-clear" type="button" class="btn btn-danger btn-sm" disabled>Limpar Loop</button>
-            <span id="looper-status-badge" class="mono-tag">LOOPER VAZIO</span>
-            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary)">
-              Vol Loop (<span id="looper-vol-val">85</span>%)
-              <input id="looper-vol" type="range" min="0" max="120" step="1" value="85" style="width:110px" />
-            </label>
-          </div>
-        </section>
-      <section class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>RACK HÍBRIDO USB DSP EM TEMPO REAL (WAH-WAH, COMPRESSOR, EQ 3 BANDAS, FLANGER, TREMOLO &amp; CONVOLVER IR)</h2>
-            <span class="hint">Processa ao vivo o áudio USB da sua Cube Baby no PC (use fone de ouvido para evitar microfonia)</span>
-          </div>
-          <div class="chain-actions">
-            <select id="hybrid-audio-device" title="Entrada de áudio USB da Cube Baby">
-              <option value="">Entrada Padrão (Cube Baby USB)</option>
-            </select>
-            <button id="btn-hybrid-refresh-audio" type="button" class="btn btn-ghost btn-sm" title="Atualizar lista de entradas de áudio">Atualizar Entradas</button>
-            <button id="btn-hybrid-test-tone" type="button" class="btn btn-ghost btn-sm" title="Toca um acorde sintetizado através do Rack DSP para testar saída e efeitos">Testar Som</button>
-            <label class="live-sync-toggle" title="Desativa temporariamente todos os efeitos do Rack"><input type="checkbox" id="fx-bypass-all" /><span>Bypass Geral</span></label>
-            <button id="btn-hybrid-toggle" class="btn btn-primary btn-sm">Ligar Rack Híbrido Ao Vivo</button>
-          </div>
-        </div>
-
-        <div class="hybrid-status-bar">
-          <span id="hybrid-status-badge" class="mono-tag">RACK DESLIGADO — Clique em Ligar Rack Híbrido Ao Vivo</span>
-          <div class="hybrid-vu-wrap" title="Nível de sinal entrando no Rack DSP">
-            <span class="hint">Sinal Entrada:</span>
-            <div class="hybrid-vu-track"><div id="hybrid-vu-bar" class="hybrid-vu-fill"></div></div>
-            <span id="hybrid-vu-db" class="mono-tag">-∞ dB</span>
-          </div>
-        </div>
-
-        <div class="hybrid-rack-grid">
-          <!-- 0. Overdrive & Noise Gate -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>0. DRIVE &amp; NOISE GATE (PC)</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-od-on" /><span>DRIVE</span></label>
-            </div>
-            <label>Ganho Overdrive (<span id="fx-od-drive-val">35</span>%)
-              <input id="fx-od-drive" type="range" min="1" max="100" step="1" value="35" />
-            </label>
-            <label>Tone Drive (<span id="fx-od-tone-val">2600</span> Hz)
-              <input id="fx-od-tone" type="range" min="800" max="5200" step="50" value="2600" />
-            </label>
-            <div class="rack-pedal-head" style="margin-top:4px">
-              <span class="hint">Noise Gate (<span id="fx-gate-val">-55</span> dB)</span>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-gate-on" /><span>GATE</span></label>
-            </div>
-            <input id="fx-gate-thresh" type="range" min="-80" max="-20" step="1" value="-55" />
-          </div>
-          <!-- 1. Wah-Wah / Auto-Wah -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>1. WAH-WAH / AUTO-WAH</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-wah-on" /><span>ON</span></label>
-            </div>
-            <label>Modo:
-              <select id="fx-wah-mode">
-                <option value="manual">Pedal Manual (Slider)</option>
-                <option value="auto">Auto-Wah Dinâmico (Palhetada)</option>
-              </select>
-            </label>
-            <label>Posição Pedal / Freq (<span id="fx-wah-freq-val">950</span> Hz)
-              <input id="fx-wah-freq" type="range" min="320" max="2400" step="10" value="950" />
-            </label>
-            <label>Ressonância Q (<span id="fx-wah-q-val">4.5</span>)
-              <input id="fx-wah-q" type="range" min="1" max="10" step="0.5" value="4.5" />
-            </label>
-          </div>
-
-          <!-- 2. Compressor -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>2. COMPRESSOR DINÂMICO</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-comp-on" checked /><span>ON</span></label>
-            </div>
-            <label>Threshold (<span id="fx-comp-thresh-val">-24</span> dB)
-              <input id="fx-comp-thresh" type="range" min="-50" max="0" step="1" value="-24" />
-            </label>
-            <label>Ratio (<span id="fx-comp-ratio-val">4</span>:1)
-              <input id="fx-comp-ratio" type="range" min="1" max="12" step="1" value="4" />
-            </label>
-          </div>
-
-          <!-- 3. EQ 3 Bandas -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>3. EQ 3 BANDAS REAL</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-eq-on" checked /><span>ON</span></label>
-            </div>
-            <label>Bass 120Hz (<span id="fx-eq-bass-val">0</span> dB)
-              <input id="fx-eq-bass" type="range" min="-12" max="12" step="0.5" value="0" />
-            </label>
-            <label>Mid 900Hz (<span id="fx-eq-mid-val">0</span> dB)
-              <input id="fx-eq-mid" type="range" min="-12" max="12" step="0.5" value="0" />
-            </label>
-            <label>Treble 4kHz (<span id="fx-eq-treble-val">0</span> dB)
-              <input id="fx-eq-treble" type="range" min="-12" max="12" step="0.5" value="0" />
-            </label>
-          </div>
-
-          <!-- 4. Flanger -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>4. FLANGER ESTÉREO</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-flanger-on" /><span>ON</span></label>
-            </div>
-            <label>Velocidade (<span id="fx-flanger-rate-val">0.4</span> Hz)
-              <input id="fx-flanger-rate" type="range" min="0.1" max="3.0" step="0.1" value="0.4" />
-            </label>
-            <label>Profundidade (<span id="fx-flanger-depth-val">50</span>%)
-              <input id="fx-flanger-depth" type="range" min="0" max="100" step="1" value="50" />
-            </label>
-          </div>
-
-          <!-- 5. Tremolo -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>5. TREMOLO VINTAGE</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-trem-on" /><span>ON</span></label>
-            </div>
-            <label>Velocidade (<span id="fx-trem-rate-val">4.5</span> Hz)
-              <input id="fx-trem-rate" type="range" min="1" max="12" step="0.5" value="4.5" />
-            </label>
-            <label>Intensidade (<span id="fx-trem-depth-val">55</span>%)
-              <input id="fx-trem-depth" type="range" min="0" max="100" step="1" value="55" />
-            </label>
-          </div>
-
-
-          <!-- 7. Pitch Shifter (Drop Tuning Virtual) -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>7. PITCH SHIFTER (DROP TUNING)</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-pitch-on" /><span>ON</span></label>
-            </div>
-            <label>Afinação Virtual (sem mexer nas tarraxas):
-              <select id="fx-pitch-semi">
-                <option value="0">E Standard (0 semitons)</option>
-                <option value="-1">Eb Standard (-1 semitom)</option>
-                <option value="-2">D Standard / Drop D (-2 semitons)</option>
-                <option value="-3">C# Standard (-3 semitons)</option>
-                <option value="-4">C Standard (-4 semitons)</option>
-                <option value="-5">B Standard (-5 semitons)</option>
-                <option value="12">+1 Oitava (+12 semitons)</option>
-              </select>
-            </label>
-            <span class="hint">Modula a afinação ao vivo no PC em 48 kHz.</span>
-          </div>
-
-          <!-- 8. Shimmer Reverb (+1 Oitava) -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>8. SHIMMER REVERB (+12st)</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-shimmer-on" /><span>ON</span></label>
-            </div>
-            <label>Mix Shimmer (<span id="fx-shimmer-mix-val">40</span>%)
-              <input id="fx-shimmer-mix" type="range" min="0" max="100" step="1" value="40" />
-            </label>
-            <span class="hint">Cauda etérea brilhante para ambient, worship e solos.</span>
-          </div>
-
-          <!-- 9. Delay Ping-Pong Estéreo + Blend Paralelo -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>9. PING-PONG DELAY &amp; PARALELO</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-pp-on" /><span>ON</span></label>
-            </div>
-            <label>Tempo Ping-Pong (<span id="fx-pp-time-val">360</span> ms)
-              <input id="fx-pp-time" type="range" min="80" max="900" step="10" value="360" />
-            </label>
-            <label>Blend Paralelo Limpo (<span id="fx-parallel-dry-val">0</span>%)
-              <input id="fx-parallel-dry" type="range" min="0" max="100" step="1" value="0" />
-            </label>
-          </div>
-
-          <!-- 6. Convolver IR (.wav) Ao Vivo -->
-          <div class="rack-pedal-card">
-            <div class="rack-pedal-head">
-              <strong>6. CONVOLVER IR (.WAV) AO VIVO</strong>
-              <label class="live-sync-toggle"><input type="checkbox" id="fx-ir-on" /><span>ON</span></label>
-            </div>
-            <label>Selecionar IR da Biblioteca:
-              <select id="fx-ir-select">
-                <option value="">-- Nenhum IR carregado --</option>
-              </select>
-            </label>
-            <label>Volume Master Saída (<span id="fx-master-val">80</span>%)
-              <input id="fx-master-gain" type="range" min="0" max="150" step="1" value="80" />
-            </label>
-          </div>
-        </div>
-      </section>
-          </div><!-- /sub-hybrid-rack -->
-      <div id="sub-hybrid-backing" class="subtab-panel">
-        <div class="audit-grid">
-          <section class="panel">
-            <div class="panel-header">
-              <div>
-                <h2>PLAYER DE BACKING TRACK LOCAL</h2>
-                <span class="hint">Carregue MP3/WAV/OGG do seu PC e toque junto com ajuste de velocidade sem mudar o tom</span>
-              </div>
-            </div>
-            <div class="chain-actions" style="margin-bottom:12px">
-              <label class="btn btn-primary btn-sm file-btn">
-                Carregar Música / Backing Track
-                <input id="bt-file-input" type="file" accept="audio/*" hidden />
-              </label>
-              <button id="btn-bt-play" type="button" class="btn btn-ghost btn-sm" disabled>Play / Pause</button>
-              <button id="btn-bt-stop" type="button" class="btn btn-ghost btn-sm" disabled>Stop</button>
-              <span id="bt-file-name" class="mono-tag">Nenhum arquivo carregado</span>
-            </div>
-            <audio id="bt-audio-el" style="width:100%;margin-bottom:10px" controls></audio>
-            <div class="fine-tune-bar" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-              <label>Velocidade (<span id="bt-speed-val">1.00</span>x)
-                <input id="bt-speed" type="range" min="0.5" max="1.25" step="0.05" value="1.0" />
-              </label>
-              <label>Volume Backing Track (<span id="bt-vol-val">80</span>%)
-                <input id="bt-vol" type="range" min="0" max="100" step="1" value="80" />
-              </label>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-header">
-              <div>
-                <h2>METRÔNOMO SINCRONIZADO COM TAP TEMPO</h2>
-                <span class="hint">Pratique no tempo exato — sincronizado com o BPM do Tap Tempo (Atalho: M)</span>
-              </div>
-            </div>
-            <div class="chain-actions" style="margin-bottom:14px">
-              <button id="btn-metro-toggle" type="button" class="btn btn-primary btn-sm">Ligar Metrônomo (M)</button>
-              <span id="metro-beat-led" class="stomp-led" style="width:14px;height:14px"></span>
-              <span id="metro-bpm-badge" class="mono-tag highlight">120 BPM</span>
-            </div>
-            <div class="fine-tune-bar" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-              <label>BPM (<span id="metro-bpm-val">120</span>)
-                <input id="metro-bpm" type="range" min="40" max="220" step="1" value="120" />
-              </label>
-              <label>Volume Click (<span id="metro-vol-val">65</span>%)
-                <input id="metro-vol" type="range" min="0" max="100" step="1" value="65" />
-              </label>
-            </div>
-          </section>
-        </div>
-      </div><!-- /sub-hybrid-backing -->
-    </section>
 
     <!-- ==================== TAB 4: GRAVAR, IRS & NAM ==================== -->
     <section id="tab-recorder" class="tab-panel">
@@ -1115,19 +562,6 @@
       </section>
           </div><!-- /sub-lib-presets -->
       <div id="sub-lib-hardware" class="subtab-panel">
-        <section class="panel" style="margin-bottom:14px">
-          <div class="panel-header">
-            <div>
-              <h2>COMO DESBLOQUEAR O ENVIO DIRETO DE IR .WAV PARA A CUBE BABY</h2>
-              <span class="hint">Último recurso restante do CubeSuite — capture 1 importação de .wav no Wireshark para decodificarmos</span>
-            </div>
-          </div>
-          <ol class="physical-steps-list" style="margin-bottom:0">
-            <li>Abra o <strong>Wireshark</strong> na interface <code>USBPcap3</code> e inicie a captura.</li>
-            <li>Abra o <strong>CubeSuite</strong>, importe 1 arquivo <code>.wav</code> em qualquer slot de IR (2..9) e aguarde concluir.</li>
-            <li>Pare a captura, salve como <code>captura_ir.pcapng</code> e envie no chat para adicionarmos o upload direto de IR sem CubeSuite.</li>
-          </ol>
-        </section>
       <section class="panel usb-detect-panel">
         <div class="panel-header">
           <div>
@@ -1246,18 +680,18 @@
         </div>
       </header>
 
-      <!-- Live Hardware Footswitches (C / B / A) -->
+      <!-- Live Hardware Footswitches (A / B / C na ordem física real) -->
       <section class="stage-section">
         <div class="stage-section-head">
           <span class="stage-label">MÓDULOS DA CUBE BABY (CLIQUE PARA LIGAR / BYPASS)</span>
-          <span class="hint">Sincroniza em tempo real quando USB Live Sync está ativo</span>
+          <span class="hint">Sincroniza em tempo real quando Ao Vivo (USB) está ativo</span>
         </div>
         <div class="stage-footswitch-row">
-          <button type="button" class="stage-stomp-pad active" id="stage-fs-c" data-stage-fs="footswitch_c_preamp">
+          <button type="button" class="stage-stomp-pad active" id="stage-fs-a" data-stage-fs="footswitch_a_reverb_ir">
             <span class="stage-stomp-led"></span>
-            <span class="stage-stomp-title">PREAMP / DRIVE</span>
-            <span class="stage-stomp-sub" id="stage-fs-c-sub">TYPE • GAIN</span>
-            <span class="stage-key-pill">FOOT C</span>
+            <span class="stage-stomp-title">REVERB &amp; IR CAB</span>
+            <span class="stage-stomp-sub" id="stage-fs-a-sub">REV • IR</span>
+            <span class="stage-key-pill">FOOT A</span>
           </button>
           <button type="button" class="stage-stomp-pad active" id="stage-fs-b" data-stage-fs="footswitch_b_mod_delay">
             <span class="stage-stomp-led"></span>
@@ -1265,11 +699,11 @@
             <span class="stage-stomp-sub" id="stage-fs-b-sub">MOD • DELAY</span>
             <span class="stage-key-pill">FOOT B</span>
           </button>
-          <button type="button" class="stage-stomp-pad active" id="stage-fs-a" data-stage-fs="footswitch_a_reverb_ir">
+          <button type="button" class="stage-stomp-pad active" id="stage-fs-c" data-stage-fs="footswitch_c_preamp">
             <span class="stage-stomp-led"></span>
-            <span class="stage-stomp-title">REVERB &amp; IR CAB</span>
-            <span class="stage-stomp-sub" id="stage-fs-a-sub">REV • IR</span>
-            <span class="stage-key-pill">FOOT A</span>
+            <span class="stage-stomp-title">PREAMP / DRIVE</span>
+            <span class="stage-stomp-sub" id="stage-fs-c-sub">TYPE • GAIN</span>
+            <span class="stage-key-pill">FOOT C</span>
           </button>
         </div>
       </section>
@@ -1295,27 +729,7 @@
             </div>
           </section>
 
-          <section class="stage-card">
-            <div class="stage-label">CENAS AO VIVO (TROCA INSTANTÂNEA)</div>
-            <div class="stage-pad-grid cols-4">
-              <button type="button" class="stage-pad-btn" data-stage-scene="0">
-                <span class="stage-pad-main">CENA 1</span>
-                <span class="stage-key-pill">Tecla 1</span>
-              </button>
-              <button type="button" class="stage-pad-btn" data-stage-scene="1">
-                <span class="stage-pad-main">CENA 2</span>
-                <span class="stage-key-pill">Tecla 2</span>
-              </button>
-              <button type="button" class="stage-pad-btn" data-stage-scene="2">
-                <span class="stage-pad-main">CENA 3</span>
-                <span class="stage-key-pill">Tecla 3</span>
-              </button>
-              <button type="button" class="stage-pad-btn" data-stage-scene="3">
-                <span class="stage-pad-main">CENA 4</span>
-                <span class="stage-key-pill">Tecla 4</span>
-              </button>
-            </div>
-          </section>
+
         </div>
 
         <div class="stage-col">
@@ -1335,17 +749,13 @@
 
           <section class="stage-card">
             <div class="stage-section-head">
-              <span class="stage-label">RITMO, LOOPER &amp; METRÔNOMO</span>
+              <span class="stage-label">RITMO &amp; METRÔNOMO</span>
               <span id="stage-bpm" class="mono-tag highlight">120 BPM</span>
             </div>
-            <div class="stage-pad-grid cols-3">
+            <div class="stage-pad-grid cols-2">
               <button id="btn-stage-tap" type="button" class="stage-pad-btn accent-amber">
                 <span class="stage-pad-main">TAP TEMPO</span>
                 <span class="stage-key-pill">Espaço</span>
-              </button>
-              <button id="btn-stage-looper" type="button" class="stage-pad-btn">
-                <span class="stage-pad-main" id="stage-looper-label">LOOPER</span>
-                <span class="stage-key-pill">Tecla L</span>
               </button>
               <button id="btn-stage-metro" type="button" class="stage-pad-btn">
                 <span class="stage-pad-main">METRÔNOMO</span>
@@ -1356,7 +766,6 @@
         </div>
       </div>
     </div>
-  </div>
   </div>
 
   <!-- Modal Salvar / Editar Preset -->
@@ -1405,45 +814,7 @@
   </div>
 
 
-  <!-- Modal Configurar Agente de IA Online -->
-  <div id="ai-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>Configurar Agente de IA Online</h3>
-        <button id="btn-close-ai-modal" class="btn-icon" aria-label="Fechar">&times;</button>
-      </div>
-      <form id="ai-modal-form" class="modal-form">
-        <label>
-          Provedor de IA
-          <select id="ai-provider">
-            <option value="free_ai">IA Online Gratuita (Sem API Key — Pronto p/ uso)</option>
-            <option value="gemini">Google Gemini (AI Studio — requer API Key)</option>
-            <option value="groq">Groq Cloud (Llama 3.3 70B — ultra-rápido / tier gratuito)</option>
-            <option value="openai">OpenAI (GPT-4o-mini)</option>
-            <option value="openrouter">OpenRouter / Custom OpenAI-Compatible</option>
-          </select>
-        </label>
-        <label>
-          Modelo
-          <input id="ai-model" type="text" placeholder="Ex.: gemini-3.5-flash-lite" required />
-        </label>
-        <label>
-          API Key <span id="ai-key-hint" class="hint"></span>
-          <input id="ai-api-key" type="password" placeholder="Cole sua chave aqui (salva apenas localmente no seu PC)" autocomplete="off" />
-        </label>
-        <label>
-          Endpoint Base URL (opcional)
-          <input id="ai-base-url" type="text" placeholder="Padrão automático do provedor" />
-        </label>
-        <div id="ai-test-result" class="notice-box notice-info hidden"></div>
-        <div class="modal-actions">
-          <button type="button" id="btn-test-ai" class="btn btn-ghost">Testar Conexão</button>
-          <button type="button" id="btn-cancel-ai-modal" class="btn btn-ghost">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Salvar IA Online</button>
-        </div>
-      </form>
-    </div>
-  </div>
+
 
 
   <!-- Modal Configurar Biblioteca Online (GitHub Gist) -->

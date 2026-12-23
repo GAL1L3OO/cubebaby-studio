@@ -240,7 +240,7 @@ function renderSignalChain() {
   const mod = modInfo(p.mod);
 
   const nodes = [
-    { title: "GUITARRA", sub: document.getElementById("ctx-guitar-model").value || "Entrada IN", active: true },
+    { title: "GUITARRA", sub: document.getElementById("ctx-guitar-model")?.value || "Entrada IN", active: true },
     {
       title: "PREAMP",
       sub: p.footswitch_c_preamp ? (preampObj ? preampObj.name : `Slot ${p.type_slot}`) : "Bypass (C)",
@@ -284,6 +284,8 @@ function renderSignalChain() {
 }
 
 async function refreshLivePhysicalInstructions() {
+  const list = document.getElementById("live-physical-steps");
+  if (!list) return;
   try {
     const res = await fetch("/api/patch/instructions", {
       method: "POST",
@@ -292,7 +294,6 @@ async function refreshLivePhysicalInstructions() {
     });
     if (!res.ok) return;
     const data = await res.json();
-    const list = document.getElementById("live-physical-steps");
     list.innerHTML = (data.physical_instructions || [])
       .map((step) => `<li>${escapeHtml(step.replace(/^\d+\.\s*/, ""))}</li>`)
       .join("");
@@ -1574,10 +1575,10 @@ async function handlePresetModalSubmit(e) {
     notes: document.getElementById("modal-notes").value.trim(),
     patch: (modalDraftContext && modalDraftContext.patch) || state.patch,
     guitar_context: (modalDraftContext && modalDraftContext.guitar_context) || {
-      guitar_model: document.getElementById("ctx-guitar-model").value.trim(),
-      pickup_type: document.getElementById("ctx-pickup-type").value,
-      pickup_position: document.getElementById("ctx-pickup-position").value,
-      tuning: document.getElementById("ctx-tuning").value,
+      guitar_model: document.getElementById("ctx-guitar-model")?.value?.trim() || "Guitarra",
+      pickup_type: document.getElementById("ctx-pickup-type")?.value || "humbucker",
+      pickup_position: document.getElementById("ctx-pickup-position")?.value || "bridge",
+      tuning: document.getElementById("ctx-tuning")?.value || "E Standard",
     },
     analysis: (modalDraftContext && modalDraftContext.analysis) || {},
     source: (modalDraftContext && modalDraftContext.source) || "manual",
@@ -3150,19 +3151,21 @@ function bindEvents() {
   });
 
   document.getElementById("btn-theme-toggle")?.addEventListener("click", toggleTheme);
-  document.getElementById("usb-pill").addEventListener("click", () => checkCubeBabyUsb(true));
-  document.getElementById("ai-pill").addEventListener("click", openAiModal);
-  document.getElementById("btn-open-ai-config").addEventListener("click", openAiModal);
-  document.getElementById("btn-close-ai-modal").addEventListener("click", closeAiModal);
-  document.getElementById("btn-cancel-ai-modal").addEventListener("click", closeAiModal);
-  document.getElementById("ai-modal-form").addEventListener("submit", saveAiConfigFromModal);
-  document.getElementById("btn-test-ai").addEventListener("click", testCloudAiConnection);
-  document.getElementById("ai-provider").addEventListener("change", (e) => {
+  document.getElementById("usb-pill")?.addEventListener("click", () => checkCubeBabyUsb(true));
+  document.getElementById("ai-pill")?.addEventListener("click", openAiModal);
+  document.getElementById("btn-open-ai-config")?.addEventListener("click", openAiModal);
+  document.getElementById("btn-close-ai-modal")?.addEventListener("click", closeAiModal);
+  document.getElementById("btn-cancel-ai-modal")?.addEventListener("click", closeAiModal);
+  document.getElementById("ai-modal-form")?.addEventListener("submit", saveAiConfigFromModal);
+  document.getElementById("btn-test-ai")?.addEventListener("click", testCloudAiConnection);
+  document.getElementById("ai-provider")?.addEventListener("change", (e) => {
     const prov = e.target.value;
     const p = state.aiConfig?.providers?.[prov];
     if (p) {
-      document.getElementById("ai-model").value = p.default_model;
-      document.getElementById("ai-base-url").value = p.base_url;
+      const m = document.getElementById("ai-model");
+      const b = document.getElementById("ai-base-url");
+      if (m) m.value = p.default_model;
+      if (b) b.value = p.base_url;
     }
   });
   document.getElementById("btn-rescan-usb").addEventListener("click", () => { checkCubeBabyUsb(true); loadMidiPorts(); });
@@ -3200,7 +3203,7 @@ function bindEvents() {
     });
   });
 
-  document.getElementById("btn-reset-pedal").addEventListener("click", () => {
+  document.getElementById("btn-reset-pedal")?.addEventListener("click", () => {
     applyPatchToPedal({
       type_slot: 1,
       gain: 20,
@@ -3396,12 +3399,13 @@ function bindEvents() {
 
   document.querySelectorAll(".chip").forEach((chip) => {
     chip.addEventListener("click", () => {
-      document.getElementById("engineer-query").value = chip.dataset.prompt;
-      document.getElementById("engineer-form").requestSubmit();
+      const q = document.getElementById("engineer-query");
+      const f = document.getElementById("engineer-form");
+      if (q && f) { q.value = chip.dataset.prompt; f.requestSubmit(); }
     });
   });
 
-  document.getElementById("engineer-form").addEventListener("submit", handleEngineerSubmit);
+  document.getElementById("engineer-form")?.addEventListener("submit", handleEngineerSubmit);
   document.getElementById("lib-search").addEventListener("input", loadPresets);
   document.getElementById("lib-tone-filter").addEventListener("change", loadPresets);
   document.getElementById("btn-export-all").addEventListener("click", () => {
@@ -3449,7 +3453,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   drawStringsCanvas(0);
   drawRecorderWaveform(null);
   await loadHardwareManifest();
-  await Promise.all([checkCloudAiConfig(), checkCubeBabyUsb(false), loadMidiPorts(), loadPedalboardCatalog(), loadFamousPacks(), loadImportedIrs(), loadRecordingsList(), loadCommunityConfig(), loadPresets()]);
+  await Promise.all([checkCubeBabyUsb(false), loadMidiPorts(), loadFamousPacks(), loadImportedIrs(), loadRecordingsList(), loadCommunityConfig(), loadPresets()]);
   setInterval(() => checkCubeBabyUsb(false), 5000);
 });
 
@@ -3906,11 +3910,8 @@ function initV18Features() {
     const tag = (e.target?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     const k = e.key.toLowerCase();
-    if (k === "1" || k === "2" || k === "3" || k === "4") activateScene(Number(k) - 1);
-    else if (k === "a" || k === "b" || k === "c") document.querySelector(`[data-slot="${k.toUpperCase()}"]`)?.click();
+    if (k === "a" || k === "b" || k === "c") document.querySelector(`[data-slot="${k.toUpperCase()}"]`)?.click();
     else if (e.code === "Space") { e.preventDefault(); handleTapTempo(); }
-    else if (k === "l") toggleLooperRec();
-    else if (k === "p") toggleLooperPlay();
     else if (k === "m") toggleMetronome();
     else if (k === "f") toggleStageMode();
     else if (e.key === "Escape") toggleStageMode(false);
