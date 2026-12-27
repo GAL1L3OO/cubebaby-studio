@@ -1256,3 +1256,324 @@ button {
   text-align: center;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
+
+/* ============================================================================
+   CB-01 / STUDIO SERIES — ANDROID VISUAL IDENTITY + LANDSCAPE VIRTUAL PEDAL
+   ============================================================================ */
+:root {
+  --bg: #101113;
+  --on-bg: #E6E7E8;
+  --secondary: #15171B;
+  --surface: #202329;
+  --on-surface: #E6E7E8;
+  --muted: #92979E;
+  --elevated: #262A31;
+  --border: #343940;
+  --primary: #D9953D;
+  --on-primary: #101113;
+  --amber-glow: #E5A653;
+  --active-led: #79BA96;
+  --error: #EE8280;
+
+  --r-sm: 4px;
+  --r-def: 4px;
+  --r-md: 8px;
+  --r-lg: 8px;
+
+  --font-head: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+button:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.btn-primary,
+.btn-elevated,
+.btn-outline-amber,
+.live-toggle,
+.icon-btn,
+.hw-select {
+  min-height: 48px;
+  border-radius: 4px;
+}
+
+.modal-backdrop {
+  background: rgba(16, 17, 19, 0.64);
+}
+
+/* CB-01 Virtual Pedal Chassis (Mobile Portrait + Landscape) */
+.cb01-pedal {
+  background: linear-gradient(180deg, #272B32 0%, #202329 14%, #1A1D23 100%);
+  border: 1px solid #3E4550;
+  border-radius: 8px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cb01-pedal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cb01-pedal-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cb01-amber-bar {
+  width: 3px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.cb01-pedal-title {
+  font-family: var(--font-head);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: var(--on-surface);
+}
+
+.cb01-pedal-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.cb01-pedal-series {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+/* Inset Obsidian 10-Knob Well (Portrait: 2 cols x 5 rows or 5x2 on wider phones) */
+.cb01-knobs-deck {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 10px;
+  background: #101113;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 380px) {
+  .cb01-knobs-deck {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px 6px;
+  }
+}
+
+.cb01-knobs-deck .knob-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.cb01-knobs-deck .knob-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--on-surface);
+}
+
+.cb01-knobs-deck .knob-touch {
+  width: 56px;
+  height: 56px;
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.cb01-knobs-deck .knob-svg.cb01-knob-svg {
+  transform: none;
+}
+
+.cb01-knobs-deck .knob-cap {
+  width: 38px;
+  height: 38px;
+  background: radial-gradient(circle at 32% 30%, #2B3038 0%, #171A1F 68%, #101113 100%);
+  border: 2px solid #3A404A;
+}
+
+.cb01-knobs-deck .knob-pointer {
+  width: 2.2px;
+  height: 10px;
+  background: #E6E7E8;
+  transform: translateY(-7px);
+}
+
+.cb01-knobs-deck .knob-pointer.lit {
+  background: var(--primary);
+}
+
+.cb01-knobs-deck .knob-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cb01-knobs-deck .knob-slot.is-lit .knob-val {
+  color: var(--primary);
+}
+
+/* Inset Obsidian 3-Footswitch Well */
+.cb01-foots-deck {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 8px;
+  background: #101113;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.cb01-foot-btn {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 8px 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 100ms ease-out, transform 90ms ease-out, border-color 100ms ease-out;
+}
+
+.cb01-foot-btn:active {
+  transform: scale(0.95);
+  background: rgba(217, 149, 61, 0.1);
+}
+
+.cb01-foot-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #242830;
+  border: 1px solid #0A0B0D;
+}
+
+.cb01-foot-btn.active .cb01-foot-led {
+  background: var(--primary);
+  box-shadow: 0 0 8px rgba(217, 149, 61, 0.8);
+}
+
+.cb01-foot-cap {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #474E5A 0%, #262B33 52%, #14171C 100%);
+  border: 3.5px solid #6E7684;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.7), inset 0 1px 2px rgba(255, 255, 255, 0.18);
+}
+
+.cb01-foot-letter {
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.cb01-foot-btn.active .cb01-foot-letter {
+  color: var(--primary);
+}
+
+.cb01-foot-desc {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-align: center;
+}
+
+.cb01-selectors-card {
+  gap: 10px;
+}
+
+/* ==================== ANDROID LANDSCAPE HARDWARE MODE ==================== */
+@media (orientation: landscape) and (min-width: 600px) {
+  .app-shell {
+    max-width: 100%;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .topbar {
+    padding: 8px calc(16px + env(safe-area-inset-right, 0px)) 8px calc(16px + env(safe-area-inset-left, 0px));
+  }
+
+  .main-content {
+    padding: 10px 16px calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottom-nav-inner {
+    max-width: 720px;
+  }
+
+  .nav-btn {
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  /* 10 Knobs in Authentic Single Horizontal Row (48x48dp touch targets + 12dp gap) */
+  .cb01-knobs-deck {
+    grid-template-columns: repeat(10, minmax(54px, 1fr));
+    gap: 12px 6px;
+    overflow-x: auto;
+    padding: 12px 10px;
+  }
+
+  .cb01-knobs-deck .knob-touch {
+    width: 52px;
+    height: 52px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .cb01-foots-deck {
+    gap: 16px;
+    padding: 10px 24px;
+  }
+
+  .cb01-selectors-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .stage-foots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .cb01-foot-btn.active .cb01-foot-led {
+    box-shadow: none !important;
+  }
+}

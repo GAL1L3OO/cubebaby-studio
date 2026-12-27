@@ -2781,9 +2781,495 @@ html, body {
   }
 }
 
+/* ============================================================================
+   CB-01 / STUDIO SERIES — VISUAL IDENTITY SYSTEM ("Precision, by design.")
+   ============================================================================ */
+:root,
+[data-theme="dark"] {
+  --bg-root: #101113;
+  --bg-secondary: #15171B;
+  --bg-topbar: #15171B;
+  --bg-panel: #202329;
+  --bg-elevated: #262A31;
+  --bg-input: #101113;
+  --bg-chassis: linear-gradient(180deg, #272B32 0%, #1C1F25 18%, #181B20 100%);
+  --bg-module: #101113;
+  --bg-footswitch: #15181D;
+  --bg-chip: #202329;
+
+  --border: #343940;
+  --border-subtle: rgba(230, 231, 232, 0.08);
+  --border-strong: #464D56;
+
+  --text-primary: #E6E7E8;
+  --text-secondary: #92979E;
+  --text-muted: #767C85;
+
+  --accent-amber: #D9953D;
+  --accent-active: #E5A653;
+  --accent-amber-fg: #101113;
+  --accent-green: #79BA96;
+  --accent-red: #EE8280;
+  --focus-ring: rgba(217, 149, 61, 0.35);
+
+  --knob-cap-outer: #2A2F37;
+  --knob-cap-inner: #16191E;
+  --knob-cap-stroke: #3F4650;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+/* CB-01 Global Focus, Motion & Target Size Rules (Windows: 32x32 min, 36px btn, 80-120ms) */
+button, select, input, textarea, [tabindex="0"] {
+  transition: background-color 100ms ease-out, border-color 100ms ease-out, color 100ms ease-out, transform 90ms ease-out;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+.knob-dial-wrap:focus-visible,
+.footswitch:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+.btn {
+  min-height: 36px;
+  min-width: 32px;
+  border-radius: 4px;
+  padding: 0 14px;
+}
+
+.btn.btn-sm {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.modal-backdrop {
+  background: rgba(16, 17, 19, 0.64);
+}
+
+.modal-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* Navigation selected underline per CB-01 spec */
+.sidebar-nav .nav-item.tab-btn {
+  min-height: 36px;
+  border-radius: 4px;
+}
+
+.sidebar-nav .nav-item.tab-btn.active {
+  background: #101113;
+  color: var(--accent-amber);
+  border-color: var(--border);
+  border-bottom: 2px solid var(--accent-amber);
+}
+
+.sidebar-nav .nav-item.tab-btn.active::before {
+  display: none;
+}
+
+/* ==================== CB-01 VIRTUAL PEDAL FRONT PANEL ==================== */
+.cb01-pedal-chassis {
+  position: relative;
+  background: linear-gradient(180deg, #2B3038 0%, #202329 12%, #1A1D23 100%);
+  border: 1px solid #3E4550;
+  border-radius: 10px;
+  padding: 18px 24px 20px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+}
+
+.cb01-pedal-chassis::before,
+.cb01-pedal-chassis::after {
+  display: none;
+}
+
+.cb01-screw {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, #68707D 0%, #343940 58%, #15171B 100%);
+  border: 1px solid #101113;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+.cb01-screw::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 4px;
+  height: 1.4px;
+  background: #101113;
+  transform: rotate(-35deg);
+}
+
+.cb01-screw.tl { top: 10px; left: 10px; }
+.cb01-screw.tr { top: 10px; right: 10px; }
+.cb01-screw.bl { bottom: 10px; left: 10px; }
+.cb01-screw.br { bottom: 10px; right: 10px; }
+
+.cb01-pedal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 2px 14px 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #343940;
+}
+
+.cb01-brand-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cb01-amber-bar {
+  width: 3px;
+  height: 28px;
+  border-radius: 2px;
+  background: var(--accent-amber);
+}
+
+.cb01-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.cb01-subtitle {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.cb01-series-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
+}
+
+.cb01-leds-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cb01-hw-led {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.cb01-led-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2C3038;
+  border: 1px solid #101113;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.7);
+}
+
+.cb01-hw-led.ready {
+  color: var(--text-primary);
+}
+
+.cb01-hw-led.ready .cb01-led-dot {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(121, 186, 150, 0.65);
+}
+
+/* Inset Obsidian 10-Knob Well */
+.cb01-knobs-well {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px;
+  padding: 18px 14px 16px;
+  background: #101113;
+  border: 1px solid #343940;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.cb01-knobs-well .knob-unit {
+  min-width: 0;
+  gap: 6px;
+}
+
+.cb01-knobs-well .knob-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cb01-knobs-well .knob-dial-wrap {
+  width: 64px;
+  height: 64px;
+}
+
+.cb01-knobs-well .knob-dial {
+  width: 64px;
+  height: 64px;
+}
+
+.cb01-knobs-well .knob-readout {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cb01-knobs-well .knob-unit.is-lit .knob-readout {
+  color: var(--accent-amber);
+}
+
+.cb01-knobs-well .knob-dial-wrap.dragging {
+  transform: scale(1.04);
+  filter: drop-shadow(0 0 6px rgba(217, 149, 61, 0.4));
+}
+
+/* Inset Obsidian 3-Footswitch Well */
+.cb01-footswitch-well {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 16px 20px;
+  background: linear-gradient(180deg, #16191E 0%, #101113 100%);
+  border: 1px solid #343940;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.cb01-foot {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: none;
+}
+
+.cb01-foot:hover {
+  background: rgba(52, 57, 64, 0.25);
+  border-color: #343940;
+}
+
+.cb01-foot.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.cb01-foot.active:hover {
+  background: rgba(217, 149, 61, 0.08);
+  border-color: rgba(217, 149, 61, 0.35);
+}
+
+.cb01-foot .sw-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #242830;
+  border: 1.5px solid #0A0B0D;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.cb01-foot.active .sw-led {
+  background: var(--accent-amber);
+  box-shadow: 0 0 10px rgba(217, 149, 61, 0.85);
+}
+
+.cb01-foot .sw-cap {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #474E5A 0%, #262B33 52%, #14171C 100%);
+  border: 4px solid #6E7684;
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.72),
+    inset 0 2px 3px rgba(255, 255, 255, 0.16),
+    0 0 0 1px #101113;
+}
+
+.cb01-foot:active .sw-cap {
+  transform: scale(0.95);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8), inset 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.cb01-foot-key {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.cb01-foot.active .cb01-foot-key {
+  color: var(--accent-amber);
+}
+
+.cb01-foot .sw-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.cb01-foot-divider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 18px;
+  border-left: 1px solid #2A2E36;
+  border-right: 1px solid #2A2E36;
+  text-align: center;
+}
+
+.cb01-engraved-main {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+}
+
+.cb01-engraved-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+/* Compact Selectors & Tap Tempo Strip */
+.cb01-controls-bar {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr) minmax(180px, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+}
+
+.cb01-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cb01-select-group label,
+.cb01-micro-lbl {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.cb01-select-group select {
+  min-height: 36px;
+  background: #101113;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 10px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.cb01-mod-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cb01-mod-readout .module-info-line {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  background: #101113;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+@media (max-width: 1180px) {
+  .cb01-knobs-well {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+  .cb01-controls-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .cb01-footswitch-well {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cb01-foot-divider {
+    display: none;
+  }
+  .cb01-controls-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  .cb01-foot.active .sw-led,
+  .cb01-hw-led.ready .cb01-led-dot {
+    box-shadow: none !important;
   }
 }

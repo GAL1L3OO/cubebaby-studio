@@ -87,7 +87,7 @@ function modInfo(val) {
 function valueToAngle(key, val) {
   const meta = KNOB_META[key];
   const ratio = (val - meta.min) / (meta.max - meta.min);
-  return -140 + ratio * 280;
+  return -135 + ratio * 270;
 }
 
 function isKnobLit(key) {
@@ -102,12 +102,15 @@ function isKnobLit(key) {
 }
 
 function knobReadoutText(key, val) {
-  if (key === "type_slot") return `Slot ${val}`;
-  if (key === "ir_cab_slot") return val === 1 ? "1 (OFF)" : `Slot ${val}`;
-  if (key === "mod") return modInfo(val).label;
-  if (key === "delay_mix" && val === 0) return "OFF (7h)";
-  if (key === "reverb" && val === 0) return "OFF (7h)";
-  return `${val}% (${percentToClock(val)})`;
+  if (key === "type_slot") return String(val).padStart(2, "0");
+  if (key === "ir_cab_slot") return val === 1 ? "OFF" : String(val).padStart(2, "0");
+  if (key === "mod") {
+    const m = modInfo(val);
+    return m.active ? m.label.replace("Chorus ", "CH ").replace("Phaser ", "PH ") : "OFF";
+  }
+  if (key === "delay_time") return `${Math.round(60 + (val / 100) * 740)} ms`;
+  if ((key === "delay_mix" || key === "reverb") && val === 0) return "OFF";
+  return `${val}%`;
 }
 
 const KNOB_DEFAULTS = {
@@ -116,31 +119,25 @@ const KNOB_DEFAULTS = {
   reverb: 20, ir_cab_slot: 3, volume: 75,
 };
 
-function buildKnobSVG(angle, lit, ratio, isMod = false) {
-  const r = 28;
-  const circ = 2 * Math.PI * r;
-  const arcSpan = circ * (280 / 360);
-  const fillLen = Math.max(0, Math.min(arcSpan, arcSpan * ratio));
-  const accent = isMod ? "#55C78A" : "#E69A43";
-  const activeStroke = lit ? accent : "#4A5260";
-  const ticks = Array.from({ length: 11 }, (_, i) => {
-    const a = -140 + i * 28;
-    return `<line x1="34" y1="2.5" x2="34" y2="5.2" transform="rotate(${a} 34 34)" stroke="currentColor" stroke-width="1.1" opacity="0.38" />`;
+function buildKnobSVG(angle, lit, ratio) {
+  const tickCount = 15;
+  const litTicks = Math.round(ratio * (tickCount - 1));
+  const ticks = Array.from({ length: tickCount }, (_, i) => {
+    const a = -135 + (i / (tickCount - 1)) * 270;
+    const isActiveTick = lit && i <= litTicks;
+    const color = isActiveTick ? "#D9953D" : "#555C66";
+    const opacity = isActiveTick ? "1" : "0.55";
+    return `<line x1="34" y1="2.5" x2="34" y2="6.5" transform="rotate(${a} 34 34)" stroke="${color}" stroke-width="1.4" stroke-linecap="round" opacity="${opacity}" />`;
   }).join("");
+  const pointerColor = lit ? "#D9953D" : "#E6E7E8";
   return `
     <svg class="knob-dial" viewBox="0 0 68 68" aria-hidden="true">
       <g class="knob-ticks">${ticks}</g>
-      <circle cx="34" cy="34" r="${r}" fill="none" class="knob-track-bg" stroke-width="2.6"
-        stroke-dasharray="${arcSpan.toFixed(2)} ${circ.toFixed(2)}" stroke-linecap="round"
-        transform="rotate(130 34 34)" />
-      <circle cx="34" cy="34" r="${r}" fill="none" stroke="${activeStroke}" stroke-width="2.8"
-        stroke-dasharray="${fillLen.toFixed(2)} ${circ.toFixed(2)}" stroke-linecap="round"
-        transform="rotate(130 34 34)" />
-      <circle cx="34" cy="34" r="21.5" class="knob-cap-outer" />
-      <circle cx="34" cy="34" r="18.5" class="knob-cap-inner" />
+      <circle cx="34" cy="34" r="23" class="knob-cap-outer" />
+      <circle cx="34" cy="34" r="20" fill="none" stroke="#343940" stroke-width="2.2" stroke-dasharray="2.2 2.2" opacity="0.85" />
+      <circle cx="34" cy="34" r="17.5" class="knob-cap-inner" />
       <g transform="rotate(${angle} 34 34)">
-        <line x1="34" y1="34" x2="34" y2="17" stroke="${lit ? accent : "#9299A3"}" stroke-width="2.6" stroke-linecap="round" />
-        <circle cx="34" cy="20" r="1.4" fill="${lit ? "#FFF7E8" : "#CBD2DC"}" />
+        <line x1="34" y1="26" x2="34" y2="16.5" stroke="${pointerColor}" stroke-width="2.4" stroke-linecap="round" />
       </g>
     </svg>
   `;
@@ -165,13 +162,10 @@ function renderKnobs() {
     const lit = isKnobLit(key);
     const ratio = (val - meta.min) / (meta.max - meta.min);
     const angle = valueToAngle(key, val);
-    const ledClass = lit ? (key === "mod" ? "knob-led cyan" : "knob-led on") : "knob-led";
-
+    container.classList.toggle("is-lit", lit);
     const existingWrap = container.querySelector(".knob-dial-wrap");
     if (existingWrap) {
-      const ledEl = container.querySelector(".knob-led");
-      if (ledEl) ledEl.className = ledClass;
-      existingWrap.innerHTML = buildKnobSVG(angle, lit, ratio, key === "mod");
+      existingWrap.innerHTML = buildKnobSVG(angle, lit, ratio);
       const ro = container.querySelector(".knob-readout");
       if (ro) ro.textContent = knobReadoutText(key, val);
       const inp = container.querySelector("[data-knob-input]");
@@ -180,11 +174,10 @@ function renderKnobs() {
     }
 
     container.innerHTML = `
-      <div class="${ledClass}"></div>
-      <div class="knob-dial-wrap" data-knob-drag="${key}" title="${meta.label}: arraste verticalmente, use a roda do mouse, Shift para ajuste fino ou duplo clique para resetar">
-        ${buildKnobSVG(angle, lit, ratio, key === "mod")}
-      </div>
       <div class="knob-label">${meta.label}</div>
+      <div class="knob-dial-wrap" tabindex="0" role="slider" aria-label="${meta.label}" aria-valuemin="${meta.min}" aria-valuemax="${meta.max}" aria-valuenow="${val}" data-knob-drag="${key}" title="${meta.label}: arraste verticalmente, use a roda do mouse, setas ou duplo clique para resetar">
+        ${buildKnobSVG(angle, lit, ratio)}
+      </div>
       <div class="knob-readout">${escapeHtml(knobReadoutText(key, val))}</div>
       <input class="knob-slider-sr" type="range" aria-label="${meta.label}" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${val}" data-knob-input="${key}" />
     `;
@@ -310,9 +303,9 @@ function syncUIWithPatch() {
   const mod = modInfo(state.patch.mod);
   document.getElementById("mod-live-detail").textContent = `MOD: ${mod.label} • Relógio ${mod.clock}`;
 
-  document.getElementById("group-preamp").classList.toggle("bypassed", !state.patch.footswitch_c_preamp);
-  document.getElementById("group-mod-delay").classList.toggle("bypassed", !state.patch.footswitch_b_mod_delay);
-  document.getElementById("group-reverb-ir").classList.toggle("bypassed", !state.patch.footswitch_a_reverb_ir);
+  document.getElementById("group-preamp")?.classList.toggle("bypassed", !state.patch.footswitch_c_preamp);
+  document.getElementById("group-mod-delay")?.classList.toggle("bypassed", !state.patch.footswitch_b_mod_delay);
+  document.getElementById("group-reverb-ir")?.classList.toggle("bypassed", !state.patch.footswitch_a_reverb_ir);
 
   document.getElementById("sw-c").classList.toggle("active", state.patch.footswitch_c_preamp);
   document.getElementById("sw-b").classList.toggle("active", state.patch.footswitch_b_mod_delay);

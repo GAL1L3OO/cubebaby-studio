@@ -1,12 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CubeBaby Studio — Simulador e Engenheiro de Timbres</title>
+  <title>CubeBaby Studio — CB-01 Studio Series</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <meta name="theme-color" content="#f59e0b" />
+  <meta name="theme-color" content="#101113" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -17,17 +17,13 @@
       <div class="sidebar-brand">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
-            <rect x="2" y="2" width="24" height="24" rx="5" stroke="currentColor" stroke-width="1.8"/>
-            <circle cx="14" cy="12" r="5" stroke="currentColor" stroke-width="1.8"/>
-            <line x1="14" y1="12" x2="17.5" y2="8.5" stroke="#E69A43" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="8" cy="21" r="1.5" fill="#E69A43"/>
-            <circle cx="14" cy="21" r="1.5" fill="currentColor" opacity="0.5"/>
-            <circle cx="20" cy="21" r="1.5" fill="currentColor" opacity="0.5"/>
+            <path d="M14 3L24 8.5V19.5L14 25L4 19.5V8.5L14 3Z" stroke="#D9953D" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M14 14V25M14 14L4 8.5M14 14L17 12.2L19 15.2L21 10.5L24 8.5" stroke="#D9953D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div class="brand-text">
           <h1>CUBEBABY</h1>
-          <span class="brand-sub">STUDIO PRO</span>
+          <span class="brand-sub">CB-01 · STUDIO SERIES</span>
         </div>
         <button id="btn-sidebar-toggle" class="sidebar-collapse-btn" type="button" title="Recolher/Expandir barra lateral" aria-label="Recolher barra lateral">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
@@ -139,94 +135,95 @@
         <div id="signal-chain-strip" class="signal-chain-strip"></div>
       </section>
 
-      <!-- Pedaleira Virtual Cuvave Cube Baby -->
-      <section class="pedal-chassis">
-        <div class="pedal-header-bar">
-          <div class="pedal-badge">M-VAVE / CUVAVE • CUBE BABY</div>
-          <div class="pedal-meta">
-            <span class="mono-tag">48kHz / 24-bit</span>
-            <span class="mono-tag active-mode">MODO LIVE (WYSIWYG)</span>
+      <!-- CB-01 Virtual Pedal — Front Panel (M-VAVE Cube Baby Hardware Order) -->
+      <section class="pedal-chassis cb01-pedal-chassis" aria-label="Pedaleira Virtual Cube Baby CB-01">
+        <span class="cb01-screw tl" aria-hidden="true"></span>
+        <span class="cb01-screw tr" aria-hidden="true"></span>
+        <span class="cb01-screw bl" aria-hidden="true"></span>
+        <span class="cb01-screw br" aria-hidden="true"></span>
+
+        <div class="pedal-header-bar cb01-pedal-head">
+          <div class="cb01-brand-block">
+            <span class="cb01-amber-bar" aria-hidden="true"></span>
+            <div>
+              <div class="cb01-title">CUBE BABY</div>
+              <div class="cb01-subtitle">GUITAR EFFECTS PROCESSOR</div>
+            </div>
+          </div>
+          <div class="cb01-series-tag">CB-01 &nbsp;/&nbsp; STUDIO SERIES</div>
+          <div class="pedal-meta cb01-leds-bar">
+            <span class="cb01-hw-led"><span class="cb01-led-dot"></span>48 kHz · 24-bit</span>
+            <span class="cb01-hw-led ready"><span class="cb01-led-dot"></span>USB-MIDI</span>
             <span id="current-patch-summary" class="mono-tag highlight">Power-Zone Clean • Marshall 1960AV</span>
           </div>
         </div>
 
-        <div class="pedal-groups-grid">
-          <!-- Grupo C: PREAMP -->
-          <div class="module-group" id="group-preamp">
-            <div class="module-group-title">
-              <span>PREAMP</span>
-              <span class="group-sw-tag">FOOTSWITCH C</span>
-            </div>
-            <div class="knobs-row">
-              <div class="knob-unit" data-knob="type_slot"></div>
-              <div class="knob-unit" data-knob="gain"></div>
-              <div class="knob-unit" data-knob="tone"></div>
-            </div>
-            <div class="module-select-row">
-              <label for="select-preamp">Modelo TYPE (1–9):</label>
-              <select id="select-preamp"></select>
-            </div>
-          </div>
-
-          <!-- Grupo B: MOD + DELAY -->
-          <div class="module-group" id="group-mod-delay">
-            <div class="module-group-title">
-              <span>MOD (CHORUS / PHASER) + DELAY</span>
-              <span class="group-sw-tag">FOOTSWITCH B</span>
-            </div>
-            <div class="knobs-row">
-              <div class="knob-unit" data-knob="mod"></div>
-              <div class="knob-unit" data-knob="delay_time"></div>
-              <div class="knob-unit" data-knob="delay_fb"></div>
-              <div class="knob-unit" data-knob="delay_mix"></div>
-            </div>
-            <div class="module-info-line" id="mod-live-detail">MOD: Desligado (Centro 12h)</div>
-          </div>
-
-          <!-- Grupo A: REVERB + IR CAB + MASTER -->
-          <div class="module-group" id="group-reverb-ir">
-            <div class="module-group-title">
-              <span>REVERB + IR CAB + MASTER</span>
-              <span class="group-sw-tag">FOOTSWITCH A</span>
-            </div>
-            <div class="knobs-row">
-              <div class="knob-unit" data-knob="reverb"></div>
-              <div class="knob-unit" data-knob="ir_cab_slot"></div>
-              <div class="knob-unit" data-knob="volume"></div>
-            </div>
-            <div class="module-select-row">
-              <label for="select-ir">Gabinete IR CAB (1–9):</label>
-              <select id="select-ir"></select>
-            </div>
-          </div>
+        <!-- 10 Physical Controls in Exact Hardware Order (Left to Right) -->
+        <div class="cb01-knobs-well" role="group" aria-label="Controles rotativos do painel frontal">
+          <div class="knob-unit" data-knob="volume"></div>
+          <div class="knob-unit" data-knob="ir_cab_slot"></div>
+          <div class="knob-unit" data-knob="reverb"></div>
+          <div class="knob-unit" data-knob="delay_mix"></div>
+          <div class="knob-unit" data-knob="delay_fb"></div>
+          <div class="knob-unit" data-knob="delay_time"></div>
+          <div class="knob-unit" data-knob="mod"></div>
+          <div class="knob-unit" data-knob="tone"></div>
+          <div class="knob-unit" data-knob="gain"></div>
+          <div class="knob-unit" data-knob="type_slot"></div>
         </div>
 
+        <!-- 3 Physical Footswitches (A / B / C) in Exact Hardware Order -->
+        <div class="footswitch-bar cb01-footswitch-well" role="group" aria-label="Footswitches físicos A, B e C">
+          <button type="button" class="footswitch cb01-foot active" id="sw-a" data-switch="footswitch_a_reverb_ir">
+            <span class="sw-led" aria-hidden="true"></span>
+            <span class="sw-cap" aria-hidden="true"></span>
+            <span class="cb01-foot-key">A</span>
+            <span class="sw-label">IR CAB + REVERB</span>
+          </button>
 
-        <!-- Tap Tempo BPM -->
-        <div class="scenes-tap-bar" style="justify-content:flex-end">
-          <div class="tap-cluster">
-            <button type="button" id="btn-tap-tempo" class="btn btn-ghost btn-sm" title="Clique no ritmo da música para ajustar o knob TIME do Delay automaticamente">TAP TEMPO</button>
-            <span id="tap-bpm-readout" class="mono-tag highlight">120 BPM</span>
+          <div class="cb01-foot-divider" aria-hidden="true">
+            <span class="cb01-engraved-main">EDIT / PRESET</span>
+            <span class="cb01-engraved-sub">HOLD BT</span>
           </div>
-        </div>
 
-        <!-- 3 Footswitches Físicos (A, B, C na ordem física real da Cube Baby) -->
-        <div class="footswitch-bar">
-          <button class="footswitch active" id="sw-a" data-switch="footswitch_a_reverb_ir">
-            <span class="sw-led"></span>
-            <span class="sw-cap">A</span>
-            <span class="sw-label">REVERB + IR</span>
+          <button type="button" class="footswitch cb01-foot active" id="sw-b" data-switch="footswitch_b_mod_delay">
+            <span class="sw-led" aria-hidden="true"></span>
+            <span class="sw-cap" aria-hidden="true"></span>
+            <span class="cb01-foot-key">B</span>
+            <span class="sw-label">DELAY + MOD</span>
           </button>
-          <button class="footswitch active" id="sw-b" data-switch="footswitch_b_mod_delay">
-            <span class="sw-led"></span>
-            <span class="sw-cap">B</span>
-            <span class="sw-label">MOD + DELAY</span>
+
+          <div class="cb01-foot-divider" aria-hidden="true">
+            <span class="cb01-engraved-main">LIVE / PRESET</span>
+            <span class="cb01-engraved-sub">HOLD TUNER</span>
+          </div>
+
+          <button type="button" class="footswitch cb01-foot active" id="sw-c" data-switch="footswitch_c_preamp">
+            <span class="sw-led" aria-hidden="true"></span>
+            <span class="sw-cap" aria-hidden="true"></span>
+            <span class="cb01-foot-key">C</span>
+            <span class="sw-label">TONE + AMP</span>
           </button>
-          <button class="footswitch active" id="sw-c" data-switch="footswitch_c_preamp">
-            <span class="sw-led"></span>
-            <span class="sw-cap">C</span>
-            <span class="sw-label">PREAMP</span>
-          </button>
+        </div>
+      </section>
+
+      <!-- Selectors & Tap Tempo Strip (Graphite Panel) -->
+      <section class="panel cb01-controls-bar" aria-label="Seletores de Amp, Gabinete e Tap Tempo">
+        <div class="cb01-select-group">
+          <label for="select-preamp">TYPE (PREAMP 1–9)</label>
+          <select id="select-preamp"></select>
+        </div>
+        <div class="cb01-select-group">
+          <label for="select-ir">IR CAB (GABINETE 1–9)</label>
+          <select id="select-ir"></select>
+        </div>
+        <div class="cb01-mod-readout">
+          <span class="cb01-micro-lbl">MODULAÇÃO</span>
+          <span class="module-info-line" id="mod-live-detail">MOD: Desligado (Centro 12h)</span>
+        </div>
+        <div class="tap-cluster">
+          <button type="button" id="btn-tap-tempo" class="btn btn-ghost btn-sm" title="Clique no ritmo da música para ajustar o knob TIME do Delay automaticamente">TAP TEMPO</button>
+          <span id="tap-bpm-readout" class="mono-tag highlight">120 BPM</span>
         </div>
       </section>
       </div><!-- /sub-studio-pedal -->

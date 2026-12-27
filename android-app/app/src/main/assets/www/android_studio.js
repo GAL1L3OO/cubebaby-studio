@@ -3,38 +3,47 @@
   const native = window.AndroidCubeBaby || null;
 
   const PREAMPS = [
-    "01 · US Clean (Fender Twin)",
-    "02 · US Crunch (Fender Tweed)",
-    "03 · UK Clean (Vox AC30)",
-    "04 · UK Crunch (Marshall JCM)",
-    "05 · Coral OD (Marshall Plexi)",
-    "06 · US High Gain (Mesa Recto)",
-    "07 · UK High Gain (Marshall JVM)",
-    "08 · 5150 Metal (Peavey 5150)",
-    "09 · Lead Solo (Soldano/Bogner)",
+    "01 · Power-Zone Clean",
+    "02 · US Gold 100 Clean",
+    "03 · Two Stone Coral OD",
+    "04 · Doctor3 B",
+    "05 · Cali JP A",
+    "06 · Day Tripper OD",
+    "07 · Shittcow Dist",
+    "08 · Wo Stone Coral OD",
+    "09 · Mr Smith Dist",
   ];
 
   const PREAMP_SHORT = [
-    "US Clean", "US Crunch", "UK Clean", "UK Crunch",
-    "Coral OD", "US HiGain", "UK HiGain", "5150 Metal", "Lead Solo",
+    "Power-Zone", "US Gold 100", "Two Stone", "Doctor3 B",
+    "Cali JP A", "Day Tripper", "Shittcow", "Wo Stone", "Mr Smith",
   ];
 
   const IR_CABS = [
-    "01 · IR OFF (Direct)",
-    "02 · Fender 1x12 Twin",
-    "03 · Marshall 1960AV 4x12",
-    "04 · Mesa Boogie 4x12 Recto",
-    "05 · Vox 2x12 Alnico",
-    "06 · Bogner 4x12 V30",
-    "07 · Orange 4x12 PPC",
-    "08 · Engl 4x12 Pro",
-    "09 · Custom Slot 9",
+    "01 · IR OFF (Desligado / DI)",
+    "02 · Line 6 Vetta (1x12)",
+    "03 · Marshall 1960AV (4x12)",
+    "04 · Marshall 1960A T75 (4x12)",
+    "05 · VHT Deliverance (2x12)",
+    "06 · Soldano (2x12)",
+    "07 · Peavey 5150 + Mesa OS (4x12)",
+    "08 · JSX KT77 + Stiletto (4x12)",
+    "09 · Diezel V30 SM57 (4x12)",
   ];
 
   const IR_SHORT = [
-    "IR OFF", "1x12 Twin", "4x12 1960AV", "4x12 Recto",
-    "2x12 Alnico", "4x12 V30", "4x12 PPC", "4x12 Pro", "Custom 9",
+    "IR OFF", "1x12 Vetta", "4x12 1960AV", "4x12 T75",
+    "2x12 VHT", "2x12 Soldano", "4x12 5150", "4x12 JSX", "4x12 Diezel",
   ];
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
   const KNOBS = {
     type_slot: { label: "TYPE", min: 1, max: 9, step: 1, def: 5 },
@@ -120,16 +129,19 @@
     const ratio = (v - m.min) / (m.max - m.min);
     const angle = -135 + ratio * 270;
     const lit = isLit(k);
-    const arcMax = 122.5;
-    const arcFill = Math.max(0, Math.min(arcMax, arcMax * ratio));
-    const strokeColor = lit ? "#E69A43" : "#4A5260";
+    const tickCount = 15;
+    const litTicks = Math.round(ratio * (tickCount - 1));
+    const ticks = Array.from({ length: tickCount }, (_, i) => {
+      const a = -135 + (i / (tickCount - 1)) * 270;
+      const on = lit && i <= litTicks;
+      return `<line x1="32" y1="2.5" x2="32" y2="6.2" transform="rotate(${a} 32 32)" stroke="${on ? "#D9953D" : "#555C66"}" stroke-width="1.4" stroke-linecap="round" opacity="${on ? "1" : "0.55"}"></line>`;
+    }).join("");
     return `
-      <svg class="knob-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="26" fill="none" stroke="#30353D" stroke-width="4" stroke-dasharray="${arcMax} 163.4" stroke-linecap="round"></circle>
-        <circle cx="32" cy="32" r="26" fill="none" stroke="${strokeColor}" stroke-width="4" stroke-dasharray="${arcFill.toFixed(1)} 163.4" stroke-linecap="round"></circle>
+      <svg class="knob-svg cb01-knob-svg" viewBox="0 0 64 64" aria-hidden="true">
+        ${ticks}
       </svg>
       <div class="knob-cap" style="transform: rotate(${angle.toFixed(1)}deg);">
-        <span class="knob-pointer ${lit ? "" : "dim"}"></span>
+        <span class="knob-pointer ${lit ? "lit" : "dim"}"></span>
       </div>`;
   }
 
@@ -239,6 +251,7 @@
     document.querySelectorAll(".knob-slot").forEach((slotEl) => {
       const k = slotEl.dataset.knob;
       const v = p[k];
+      slotEl.classList.toggle("is-lit", isLit(k));
       const existing = slotEl.querySelector(".knob-touch");
       if (existing) {
         existing.innerHTML = knobMarkup(k, v);
@@ -246,8 +259,8 @@
         return;
       }
       slotEl.innerHTML = `
-        <div class="knob-touch" data-drag="${k}">${knobMarkup(k, v)}</div>
         <span class="knob-lbl">${KNOBS[k].label}</span>
+        <div class="knob-touch" data-drag="${k}">${knobMarkup(k, v)}</div>
         <span class="knob-val">${knobText(k, v)}</span>
       `;
       const touch = slotEl.querySelector(".knob-touch");
@@ -546,23 +559,23 @@
     const myHtml = my.map((item, i) => `
       <article class="preset-card">
         <header class="preset-card-head">
-          <h2 class="preset-card-title">${item.name}</h2>
+          <h2 class="preset-card-title">${escapeHtml(item.name)}</h2>
           <span class="mono-muted">BANCO ${String(i + 1).padStart(2, "0")}</span>
         </header>
-        <p class="preset-card-sub">${patchSummary(item.patch)}</p>
+        <p class="preset-card-sub">${escapeHtml(patchSummary(item.patch))}</p>
         <footer class="preset-card-foot">
-          <button type="button" class="btn-elevated" data-del-my="${item.id}">Excluir</button>
-          <button type="button" class="btn-outline-amber" data-load-my="${item.id}">Carregar</button>
+          <button type="button" class="btn-elevated" data-del-my="${escapeHtml(item.id)}">Excluir</button>
+          <button type="button" class="btn-outline-amber" data-load-my="${escapeHtml(item.id)}">Carregar</button>
         </footer>
       </article>`).join("");
 
     const biHtml = state.builtinPresets.slice(0, 12).map((item, idx) => `
       <article class="preset-card">
         <header class="preset-card-head">
-          <h2 class="preset-card-title">${item.name}</h2>
-          <span class="mono-muted">${item.artist}</span>
+          <h2 class="preset-card-title">${escapeHtml(item.name)}</h2>
+          <span class="mono-muted">${escapeHtml(item.artist)}</span>
         </header>
-        <p class="preset-card-sub">${patchSummary(item.patch)}</p>
+        <p class="preset-card-sub">${escapeHtml(patchSummary(item.patch))}</p>
         <footer class="preset-card-foot">
           <button type="button" class="btn-outline-amber" data-load-bi="${idx}">Carregar</button>
         </footer>
