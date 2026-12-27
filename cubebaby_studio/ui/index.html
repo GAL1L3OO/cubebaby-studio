@@ -132,6 +132,10 @@
         <div class="mon-vu-wrap" title="Nível do sinal da guitarra chegando via USB">
           <div class="mon-vu-track"><div id="mon-vu-fill" class="mon-vu-fill"></div></div>
         </div>
+        <span id="mon-ir-chip" class="mon-ir-chip hidden" title="IR ativo no monitoramento do PC">
+          <span id="mon-ir-label">IR: nenhum</span>
+          <button id="btn-mon-ir-clear" type="button" aria-label="Remover IR do monitor">×</button>
+        </span>
         <button id="btn-mon-refresh" class="mon-refresh-btn" type="button" title="Atualizar lista de entradas e saídas de áudio">↻</button>
       </div>
 
@@ -328,6 +332,53 @@
       </div>
           </div><!-- /sub-rec-main -->
       <div id="sub-rec-irs" class="subtab-panel">
+        <section class="panel t3k-panel">
+          <div class="panel-header">
+            <div>
+              <h2>TONE3000 — IMPORTAR CAPTURAS (.NAM), IRs (.WAV) &amp; PACOTES (.ZIP)</h2>
+              <span class="hint">Busque amplificadores, pedais e gabinetes no TONE3000 e importe .zip, .nam ou .wav direto para a Cube Baby ou para ouvir ao vivo no monitor</span>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="https://www.tone3000.com/search" target="_blank" rel="noopener" style="text-decoration:none">Abrir TONE3000 ↗</a>
+          </div>
+
+          <div class="t3k-search-row">
+            <input id="t3k-search-input" type="search" placeholder="Buscar no TONE3000 (ex.: Fender Twin, Marshall JCM800, TS808, Mesa Dual)..." />
+            <button id="btn-t3k-search" class="btn btn-primary btn-sm" type="button">Pesquisar no TONE3000</button>
+          </div>
+
+          <div class="t3k-chips">
+            <button type="button" class="t3k-chip" data-t3k-url="https://www.tone3000.com/search?gears=amp-cab">Amplificador + Gabinete</button>
+            <button type="button" class="t3k-chip" data-t3k-url="https://www.tone3000.com/search?gears=pedal">Pedais (OD / Fuzz / Dist)</button>
+            <button type="button" class="t3k-chip" data-t3k-url="https://www.tone3000.com/search?gears=cab">Gabinetes / IRs (.wav)</button>
+            <button type="button" class="t3k-chip" data-t3k-url="https://www.tone3000.com/search?order=downloads-all-time">Mais Baixados</button>
+          </div>
+
+          <form id="t3k-import-form" class="guitar-context-bar" style="grid-template-columns: 1.6fr 0.7fr auto; align-items:end; margin-top:12px;">
+            <label>
+              Arquivos baixados do TONE3000 (.zip, .nam ou .wav — aceita vários)
+              <input id="t3k-file-input" type="file" accept=".zip,.nam,.wav,.json" multiple required />
+            </label>
+            <label>
+              Slot Alvo (p/ IRs)
+              <select id="t3k-slot-select">
+                <option value="2">Slot 2</option>
+                <option value="3">Slot 3</option>
+                <option value="4">Slot 4</option>
+                <option value="5">Slot 5</option>
+                <option value="6">Slot 6</option>
+                <option value="7">Slot 7</option>
+                <option value="8">Slot 8</option>
+                <option value="9">Slot 9</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm" style="height:36px">Importar do TONE3000</button>
+          </form>
+
+          <div id="t3k-results-box" class="t3k-results-box" style="margin-top:12px">
+            <div class="engineer-output empty-state">Baixe qualquer pacote <code>.zip</code>, captura <code>.nam</code> ou gabinete <code>.wav</code> no <a href="https://www.tone3000.com/search" target="_blank" rel="noopener" style="color:var(--accent-amber)">TONE3000</a> e selecione acima: os <strong>IRs (.wav)</strong> já podem ser ouvidos ao vivo no alto-falante do monitor e os <strong>.nam</strong> são traduzidos na hora para o seu pedal Cube Baby.</div>
+          </div>
+        </section>
+
         <section class="panel">
         <div class="panel-header">
           <div>

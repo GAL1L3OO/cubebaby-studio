@@ -6,10 +6,12 @@ banco SQLite de presets e integração com Agente de IA Online.
 
 from __future__ import annotations
 
+import io
 import json
 import mimetypes
 import sys
 import urllib.parse
+import zipfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -408,6 +410,81 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 nam_info = parse_nam_file(raw_bytes, filename=str(body.get("filename") or "model.nam"))
                 translated = translate_nam_to_cubebaby(nam_info)
                 self._send_json(HTTPStatus.OK, translated)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/assets/tone3000/import":
+            try:
+                filename = str(body.get("filename") or "tone3000_pack")
+                target_slot = max(2, min(9, int(body.get("target_slot") or 2)))
+                notes_prefix = str(body.get("notes") or "TONE3000").strip() or "TONE3000"
+                raw_bytes = decode_base64_audio(str(body.get("content_base64") or ""))
+                lower_name = filename.lower()
+                imported_irs = []
+                translated_nams = []
+                errors = []
+
+                def _ingest_single(inner_name: str, inner_bytes: bytes, slot_num: int) -> None:
+                    ln = inner_name.lower()
+                    if ln.endswith(".wav"):
+                        entry = self.server.asset_store.import_wav_ir(
+                            filename=Path(inner_name).name,
+                            wav_bytes=inner_bytes,
+                            target_slot=slot_num,
+                            notes=f"{notes_prefix} • {Path(filename).stem}",
+                        )
+                        imported_irs.append(entry)
+                    elif ln.endswith(".nam") or ln.endswith(".json"):
+                        nam_info = parse_nam_file(inner_bytes, filename=Path(inner_name).name)
+                        translated_nams.append(translate_nam_to_cubebaby(nam_info))
+
+                if lower_name.endswith(".zip"):
+                    with zipfile.ZipFile(io.BytesIO(raw_bytes), "r") as zf:
+                        total_unpacked = 0
+                        processed = 0
+                        cur_slot = target_slot
+                        for info in zf.infolist():
+                            if info.is_dir():
+                                continue
+                            base = Path(info.filename).name
+                            if not base or base.startswith(".") or "__MACOSX" in info.filename:
+                                continue
+                            if not base.lower().endswith((".nam", ".wav")):
+                                continue
+                            if processed >= 40:
+                                errors.append("Limite de 40 arquivos por pacote .zip atingido.")
+                                break
+                            if info.file_size > 25 * 1024 * 1024 or total_unpacked + info.file_size > 60 * 1024 * 1024:
+                                errors.append(f"{base}: arquivo ignorado por exceder limite de tamanho.")
+                                continue
+                            try:
+                                data_bytes = zf.read(info)
+                                total_unpacked += len(data_bytes)
+                                processed += 1
+                                _ingest_single(base, data_bytes, cur_slot)
+                                if base.lower().endswith(".wav"):
+                                    cur_slot = 2 if cur_slot >= 9 else cur_slot + 1
+                            except Exception as item_exc:
+                                errors.append(f"{base}: {item_exc}")
+                elif lower_name.endswith((".wav", ".nam", ".json")):
+                    _ingest_single(filename, raw_bytes, target_slot)
+                else:
+                    raise ValueError("Formato não suportado. Envie arquivos .zip, .nam ou .wav baixados do TONE3000.")
+
+                if not imported_irs and not translated_nams and not errors:
+                    raise ValueError("Nenhum arquivo .nam ou .wav encontrado dentro do pacote.")
+
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "source": "TONE3000",
+                        "filename": Path(filename).name,
+                        "imported_irs": imported_irs,
+                        "translated_nams": translated_nams,
+                        "errors": errors,
+                    },
+                )
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return

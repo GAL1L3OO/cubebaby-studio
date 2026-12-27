@@ -1855,7 +1855,156 @@ const liveMonitor = {
   analyser: null,
   vuBuf: null,
   rafId: null,
+  activeIrId: null,
+  activeIrName: "",
+  activeIrRaw: null,
 };
+
+function updateMonitorIrChip() {
+  const chip = document.getElementById("mon-ir-chip");
+  const lbl = document.getElementById("mon-ir-label");
+  if (!chip || !lbl) return;
+  if (liveMonitor.activeIrId && liveMonitor.activeIrName) {
+    lbl.textContent = `IR: ${liveMonitor.activeIrName}`;
+    chip.classList.remove("hidden");
+  } else {
+    chip.classList.add("hidden");
+  }
+}
+
+async function setMonitorIr(irId, irName) {
+  try {
+    const res = await fetch(`/api/assets/irs/${encodeURIComponent(irId)}/download`);
+    if (!res.ok) throw new Error("Não foi possível baixar o arquivo IR.");
+    liveMonitor.activeIrRaw = await res.arrayBuffer();
+    liveMonitor.activeIrId = irId;
+    liveMonitor.activeIrName = irName || "IR Custom";
+    updateMonitorIrChip();
+    await startLiveMonitor();
+    showToast(`IR "${liveMonitor.activeIrName}" ativo ao vivo no monitor! (Dica: desligue o IR Cab na Cube Baby para não duplicar caixa)`);
+  } catch (err) {
+    showToast(`Erro ao carregar IR no monitor: ${err.message}`);
+  }
+}
+
+async function clearMonitorIr() {
+  liveMonitor.activeIrId = null;
+  liveMonitor.activeIrName = "";
+  liveMonitor.activeIrRaw = null;
+  updateMonitorIrChip();
+  if (liveMonitor.running) await startLiveMonitor();
+  showToast("IR removido do monitoramento no PC.");
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error("Falha ao ler arquivo local."));
+    r.readAsDataURL(file);
+  });
+}
+
+async function handleTone3000Import(e) {
+  e.preventDefault();
+  const input = document.getElementById("t3k-file-input");
+  const box = document.getElementById("t3k-results-box");
+  const slot = Number(document.getElementById("t3k-slot-select")?.value || 2);
+  const files = Array.from(input?.files || []);
+  if (!files.length) return;
+
+  if (box) box.innerHTML = `<div class="engineer-output empty-state">Importando ${files.length} arquivo(s) do TONE3000...</div>`;
+  const allIrs = [];
+  const allNams = [];
+  const allErrors = [];
+
+  for (const file of files) {
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const res = await fetch("/api/assets/tone3000/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: file.name, content_base64: dataUrl, target_slot: slot, notes: "TONE3000" }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        allIrs.push(...(data.imported_irs || []));
+        allNams.push(...(data.translated_nams || []));
+        allErrors.push(...(data.errors || []));
+      } else {
+        allErrors.push(`${file.name}: ${data.error || "erro desconhecido"}`);
+      }
+    } catch (err) {
+      allErrors.push(`${file.name}: ${err.message}`);
+    }
+  }
+
+  if (input) input.value = "";
+  if (allIrs.length) await loadImportedIrs();
+
+  if (!box) return;
+  const cards = [];
+  allIrs.forEach((ir) => {
+    cards.push(`
+      <div class="t3k-result-card">
+        <h4>IR · ${escapeHtml(ir.name)}</h4>
+        <div class="t3k-result-meta">${ir.sample_rate} Hz • ${ir.bit_depth}-bit • Slot ${ir.target_slot}</div>
+        <div class="t3k-result-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-t3k-audition-ir="${escapeHtml(ir.id)}" data-t3k-ir-name="${escapeHtml(ir.name)}">Ouvir no Monitor Agora</button>
+          <a class="btn btn-ghost btn-sm" style="text-decoration:none" href="/api/assets/irs/${encodeURIComponent(ir.id)}/download" download="${escapeHtml(ir.filename)}">Baixar .WAV</a>
+        </div>
+      </div>
+    `);
+  });
+
+  allNams.forEach((item, idx) => {
+    const meta = item.nam?.metadata || {};
+    const title = meta.name || item.nam?.filename || "Captura NAM";
+    cards.push(`
+      <div class="t3k-result-card">
+        <h4>NAM · ${escapeHtml(title)}</h4>
+        <div class="t3k-result-meta">${escapeHtml(meta.gear_type || "amp")} • Criador: ${escapeHtml(meta.modeled_by || "TONE3000")}<br/>Cube Baby: ${escapeHtml(item.mapped_preamp)} + ${escapeHtml(item.mapped_ir)}</div>
+        <div class="t3k-result-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-t3k-apply-nam="${idx}">Aplicar no Pedal Agora</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-t3k-save-nam="${idx}">Salvar Preset</button>
+        </div>
+      </div>
+    `);
+  });
+
+  const errHtml = allErrors.length
+    ? `<div class="notice-box notice-warn" style="margin-bottom:10px">${allErrors.map(escapeHtml).join("<br/>")}</div>`
+    : "";
+  box.innerHTML = errHtml + (cards.length ? `<div class="t3k-results-grid">${cards.join("")}</div>` : `<div class="engineer-output empty-state">Nenhum arquivo importado.</div>`);
+
+  box.querySelectorAll("[data-t3k-audition-ir]").forEach((btn) => {
+    btn.addEventListener("click", () => setMonitorIr(btn.dataset.t3kAuditionIr, btn.dataset.t3kIrName));
+  });
+  box.querySelectorAll("[data-t3k-apply-nam]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = allNams[Number(btn.dataset.t3kApplyNam)];
+      if (!item?.patch) return;
+      applyPatchToState(item.patch, true);
+      switchTab("studio");
+      showToast(`Timbre TONE3000 "${item.nam?.metadata?.name || "NAM"}" aplicado no pedal!`);
+    });
+  });
+  box.querySelectorAll("[data-t3k-save-nam]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = allNams[Number(btn.dataset.t3kSaveNam)];
+      if (!item?.patch) return;
+      const meta = item.nam?.metadata || {};
+      openPresetModal({
+        song_name: meta.name || "Captura TONE3000",
+        artist: meta.modeled_by || "TONE3000",
+        section: meta.gear_type || "NAM",
+        tone_type: item.tone_type || "overdrive",
+        patch: { ...item.patch },
+      }, false);
+    });
+  });
+  showToast(`TONE3000: ${allIrs.length} IR(s) e ${allNams.length} captura(s) NAM importado(s)!`);
+}
 
 function getMonitorGainValue() {
   const el = document.getElementById("mon-volume");
@@ -1883,7 +2032,19 @@ async function createMonitorSink(stream, sinkId, attachAnalyser = false) {
   const source = ctx.createMediaStreamSource(stream);
   const gainNode = ctx.createGain();
   gainNode.gain.value = getMonitorGainValue();
-  source.connect(gainNode);
+  if (liveMonitor.activeIrRaw) {
+    try {
+      const irBuf = await ctx.decodeAudioData(liveMonitor.activeIrRaw.slice(0));
+      const convolver = ctx.createConvolver();
+      convolver.buffer = irBuf;
+      source.connect(convolver);
+      convolver.connect(gainNode);
+    } catch (_) {
+      source.connect(gainNode);
+    }
+  } else {
+    source.connect(gainNode);
+  }
 
   let analyser = null;
   if (attachAnalyser) {
@@ -2498,7 +2659,7 @@ async function loadImportedIrs() {
               <td><code>${ir.sample_rate} Hz • ${ir.bit_depth}-bit • ${ir.channels}ch</code>${ir.compat_warning ? `<br/><span class="hint">${escapeHtml(ir.compat_warning)}</span>` : ""}</td>
               <td>${ir.duration_ms} ms</td>
               <td>${escapeHtml(ir.notes || "—")}</td>
-              <td style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn btn-primary btn-sm" style="text-decoration:none" href="/api/assets/irs/${encodeURIComponent(ir.id)}/download" download="${escapeHtml(ir.filename)}">Baixar .WAV</a><button class="btn btn-ghost btn-sm" data-audition-ir="${escapeHtml(ir.id)}">Ouvir no Rack</button><button class="btn btn-danger btn-sm" data-del-ir="${escapeHtml(ir.id)}">Remover</button></td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn btn-primary btn-sm" style="text-decoration:none" href="/api/assets/irs/${encodeURIComponent(ir.id)}/download" download="${escapeHtml(ir.filename)}">Baixar .WAV</a><button class="btn btn-ghost btn-sm" data-audition-ir="${escapeHtml(ir.id)}" data-audition-name="${escapeHtml(ir.name)}">Ouvir no Monitor</button><button class="btn btn-danger btn-sm" data-del-ir="${escapeHtml(ir.id)}">Remover</button></td>
             </tr>
           `
           )
@@ -2512,11 +2673,7 @@ async function loadImportedIrs() {
   }
   container.querySelectorAll("[data-audition-ir]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const id = btn.dataset.auditionIr;
-      if (fxIrSel) fxIrSel.value = id;
-      switchTab("hybrid");
-      if (!hybrid.running) await toggleHybridRack();
-      await loadIrIntoHybridConvolver(id);
+      await setMonitorIr(btn.dataset.auditionIr, btn.dataset.auditionName || "IR Custom");
     });
   });
   container.querySelectorAll("[data-del-ir]").forEach((btn) => {
@@ -3572,7 +3729,25 @@ function bindEvents() {
   });
   document.getElementById("btn-monitor-toggle")?.addEventListener("click", toggleLiveMonitor);
   document.getElementById("btn-monitor-quick")?.addEventListener("click", toggleLiveMonitor);
+  document.getElementById("btn-mon-ir-clear")?.addEventListener("click", clearMonitorIr);
   document.getElementById("mon-volume")?.addEventListener("input", updateMonitorVolume);
+  document.getElementById("btn-t3k-search")?.addEventListener("click", () => {
+    const q = (document.getElementById("t3k-search-input")?.value || "").trim();
+    const baseLink = document.querySelector(".t3k-panel a[target='_blank']")?.href || "";
+    if (!baseLink) return;
+    const target = q ? `${baseLink}?q=${encodeURIComponent(q)}` : baseLink;
+    window.open(target, "_blank", "noopener");
+  });
+  document.getElementById("t3k-search-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("btn-t3k-search")?.click();
+    }
+  });
+  document.querySelectorAll("[data-t3k-url]").forEach((btn) => {
+    btn.addEventListener("click", () => window.open(btn.dataset.t3kUrl, "_blank", "noopener"));
+  });
+  document.getElementById("t3k-import-form")?.addEventListener("submit", handleTone3000Import);
   const savedMonVol = localStorage.getItem("cubebaby_mon_vol");
   if (savedMonVol !== null && document.getElementById("mon-volume")) {
     document.getElementById("mon-volume").value = savedMonVol;
