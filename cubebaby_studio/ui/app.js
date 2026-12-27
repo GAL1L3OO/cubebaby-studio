@@ -1671,6 +1671,7 @@ const tuner = {
   buf: null,
   phase: 0,
   activeStringIdx: -1,
+  lockedStringIdx: 0, // 0..5 = corda travada (padrão 6ª corda), -1 = AUTO livre
   stringEnergy: [0, 0, 0, 0, 0, 0],
   smoothedFreq: 0,
   freqHistory: [],
@@ -1712,17 +1713,37 @@ function renderTunerStringButtons() {
   const strings = TUNING_TABLES[tuningName] || TUNING_TABLES["E Standard"];
   const bar = document.getElementById("tuner-strings-buttons");
   if (!bar) return;
-  bar.innerHTML = strings
+  const autoActive = tuner.lockedStringIdx === -1;
+  const autoBtn = `<button type="button" class="string-btn ${autoActive ? "locked-string" : ""}" data-lock-idx="-1">AUTO<span>Livre</span></button>`;
+  bar.innerHTML = autoBtn + strings
     .map(
       (s, i) =>
-        `<button type="button" class="string-btn" data-string-idx="${i}" data-ref-freq="${s.freq}">
+        `<button type="button" class="string-btn ${tuner.lockedStringIdx === i ? "locked-string" : ""}" data-string-idx="${i}" data-lock-idx="${i}" data-ref-freq="${s.freq}">
           ${s.note}
-          <span>${s.num}ª • ${s.freq.toFixed(0)}Hz</span>
+          <span>${s.num}ª • ${s.freq.toFixed(1)}Hz</span>
         </button>`
     )
     .join("");
-  bar.querySelectorAll("[data-ref-freq]").forEach((btn) => {
-    btn.addEventListener("click", () => playReferenceTone(Number(btn.dataset.refFreq)));
+  bar.querySelectorAll("[data-lock-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.lockIdx);
+      tuner.lockedStringIdx = idx;
+      tuner.freqHistory = [];
+      tuner.smoothedFreq = 0;
+      renderTunerStringButtons();
+      const target = idx >= 0 ? strings[idx] : null;
+      const dirEl = document.getElementById("tuner-direction-text");
+      const noteEl = document.getElementById("tuner-note-big");
+      if (target) {
+        if (noteEl && !tuner.running) noteEl.textContent = target.note;
+        if (dirEl) dirEl.textContent = `Travado na ${target.num}ª corda (${target.note} · ${target.freq.toFixed(1)} Hz) — toque a corda`;
+      } else if (dirEl) {
+        dirEl.textContent = "Modo AUTO (cromático livre) — toque qualquer corda";
+      }
+    });
+    btn.addEventListener("dblclick", () => {
+      if (btn.dataset.refFreq) playReferenceTone(Number(btn.dataset.refFreq));
+    });
   });
 }
 
@@ -1935,69 +1956,99 @@ function tunerLoop() {
   const needleEl = document.getElementById("tuner-needle");
   const activeStrEl = document.getElementById("active-string-label");
 
+  const tuningName = document.getElementById("tuner-tuning-select")?.value || "E Standard";
+  const strings = TUNING_TABLES[tuningName] || TUNING_TABLES["E Standard"];
+  const lockedTarget = tuner.lockedStringIdx >= 0 ? strings[tuner.lockedStringIdx] : null;
+
+  let candidateFreq = freq;
+  // Proteção anti-oitava quando travado em uma corda específica (evita pulo para o 2º harmônico)
+  if (lockedTarget && candidateFreq > 58 && candidateFreq < 680) {
+    const ratio = candidateFreq / lockedTarget.freq;
+    if (ratio > 1.75 && ratio < 2.25) candidateFreq = candidateFreq / 2;
+    else if (ratio > 0.44 && ratio < 0.57) candidateFreq = candidateFreq * 2;
+  }
+
   const nowMs = performance.now();
-  if (freq > 58 && freq < 680) {
-    tuner.freqHistory.push(freq);
-    if (tuner.freqHistory.length > 5) tuner.freqHistory.shift();
+  if (candidateFreq > 58 && candidateFreq < 680) {
+    tuner.freqHistory.push(candidateFreq);
+    if (tuner.freqHistory.length > 7) tuner.freqHistory.shift();
     const sorted = [...tuner.freqHistory].sort((a, b) => a - b);
     const medianFreq = sorted[Math.floor(sorted.length / 2)];
-    // Exige estabilidade de pelo menos 3 frames consistentes para evitar saltos de harmônico
-    const stable = tuner.freqHistory.length >= 3 && Math.abs(freq - medianFreq) / medianFreq < 0.04;
+    const stable = tuner.freqHistory.length >= 3 && Math.abs(candidateFreq - medianFreq) / medianFreq < 0.035;
     if (stable) {
       tuner.lastValidAt = nowMs;
-      tuner.smoothedFreq = tuner.smoothedFreq ? tuner.smoothedFreq * 0.78 + medianFreq * 0.22 : medianFreq;
+      tuner.smoothedFreq = tuner.smoothedFreq ? tuner.smoothedFreq * 0.84 + medianFreq * 0.16 : medianFreq;
     }
-  } else if (nowMs - tuner.lastValidAt > 750) {
+  } else if (nowMs - tuner.lastValidAt > 850) {
     tuner.freqHistory = [];
     tuner.smoothedFreq = 0;
   }
 
-  if (tuner.smoothedFreq > 58 && tuner.smoothedFreq < 680 && nowMs - tuner.lastValidAt <= 750) {
-    const info = freqToNoteInfo(tuner.smoothedFreq);
-    const inTune = Math.abs(info.cents) <= 4;
+  if (tuner.smoothedFreq > 58 && tuner.smoothedFreq < 680 && nowMs - tuner.lastValidAt <= 850) {
+    let displayLabel;
+    let rawCents;
+    let activeIdx;
 
-    noteEl.textContent = info.label;
+    if (lockedTarget) {
+      // Modo CORDA TRAVADA: calcula desvio direto contra a frequência alvo da corda escolhida
+      displayLabel = lockedTarget.note;
+      rawCents = Math.round(1200 * Math.log2(tuner.smoothedFreq / lockedTarget.freq));
+      activeIdx = tuner.lockedStringIdx;
+    } else {
+      const info = freqToNoteInfo(tuner.smoothedFreq);
+      displayLabel = info.label;
+      rawCents = info.cents;
+      let closestIdx = 0;
+      let minDiff = Infinity;
+      strings.forEach((s, idx) => {
+        const diff = Math.abs(12 * Math.log2(tuner.smoothedFreq / s.freq));
+        if (diff < minDiff) { minDiff = diff; closestIdx = idx; }
+      });
+      activeIdx = closestIdx;
+    }
+
+    const meterCents = Math.max(-50, Math.min(50, rawCents));
+    const inTune = Math.abs(rawCents) <= 5;
+
+    noteEl.textContent = displayLabel;
     noteEl.className = `tuner-note-big ${inTune ? "in-tune" : "off-tune"}`;
-    freqEl.textContent = `${tuner.smoothedFreq.toFixed(2)} Hz`;
-    centsEl.textContent = `${info.cents > 0 ? "+" : ""}${info.cents} cents`;
+    freqEl.textContent = lockedTarget
+      ? `${tuner.smoothedFreq.toFixed(1)} Hz / Alvo ${lockedTarget.freq.toFixed(1)} Hz`
+      : `${tuner.smoothedFreq.toFixed(2)} Hz`;
+    centsEl.textContent = `${rawCents > 0 ? "+" : ""}${rawCents} cents`;
 
-    const pct = Math.max(4, Math.min(96, 50 + info.cents));
+    const pct = Math.max(4, Math.min(96, 50 + meterCents));
     needleEl.style.left = `${pct}%`;
     needleEl.classList.toggle("in-tune", inTune);
-    updateTu3LedBar(info.cents, true);
+    updateTu3LedBar(meterCents, true);
     const stNote = document.getElementById("stage-note");
     const stCents = document.getElementById("stage-cents");
     const stNeedle = document.getElementById("stage-meter-needle");
-    if (stNote) { stNote.textContent = info.label; stNote.classList.toggle("in-tune", inTune); }
-    if (stCents) stCents.textContent = `${info.cents > 0 ? "+" : ""}${info.cents} cents`;
+    if (stNote) { stNote.textContent = displayLabel; stNote.classList.toggle("in-tune", inTune); }
+    if (stCents) stCents.textContent = `${rawCents > 0 ? "+" : ""}${rawCents} cents`;
     if (stNeedle) { stNeedle.style.left = `${pct}%`; stNeedle.classList.toggle("in-tune", inTune); }
 
-    if (inTune) dirEl.textContent = "AFINADO!";
-    else if (info.cents < 0) dirEl.textContent = "Grave — aperte a tarraxa (subir tom)";
-    else dirEl.textContent = "Agudo — afrouxe a tarraxa (descer tom)";
+    if (inTune) dirEl.textContent = "✓ AFINADA!";
+    else if (rawCents < -35) dirEl.textContent = "↑ MUITO GRAVE — aperte a tarraxa";
+    else if (rawCents < 0) dirEl.textContent = "↑ Grave — aperte devagar";
+    else if (rawCents > 35) dirEl.textContent = "↓ MUITO AGUDO — afrouxe a tarraxa";
+    else dirEl.textContent = "↓ Agudo — afrouxe devagar";
 
-    // Identifica qual das 6 cordas da afinação alvo está mais próxima
-    const tuningName = document.getElementById("tuner-tuning-select")?.value || "E Standard";
-    const strings = TUNING_TABLES[tuningName] || TUNING_TABLES["E Standard"];
-    let closestIdx = 0;
-    let minDiff = Infinity;
-    strings.forEach((s, idx) => {
-      const diff = Math.abs(12 * Math.log2(tuner.smoothedFreq / s.freq));
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestIdx = idx;
-      }
-    });
-    tuner.activeStringIdx = closestIdx;
-    activeStrEl.textContent = `${strings[closestIdx].num}ª Corda (${strings[closestIdx].note})`;
+    tuner.activeStringIdx = activeIdx;
+    activeStrEl.textContent = lockedTarget
+      ? `Travado: ${lockedTarget.num}ª Corda (${lockedTarget.note} · ${lockedTarget.freq.toFixed(1)} Hz)`
+      : `${strings[activeIdx].num}ª Corda (${strings[activeIdx].note})`;
 
-    document.querySelectorAll("#tuner-strings-buttons .string-btn").forEach((b, idx) => {
-      b.classList.toggle("active-string", idx === closestIdx && !inTune);
-      b.classList.toggle("tuned-string", idx === closestIdx && inTune);
+    document.querySelectorAll("#tuner-strings-buttons .string-btn[data-string-idx]").forEach((b) => {
+      const idx = Number(b.dataset.stringIdx);
+      b.classList.toggle("active-string", idx === activeIdx && !inTune);
+      b.classList.toggle("tuned-string", idx === activeIdx && inTune);
     });
   } else {
     tuner.activeStringIdx = -1;
-    activeStrEl.textContent = "Aguardando nota limpa...";
+    activeStrEl.textContent = lockedTarget
+      ? `Travado: ${lockedTarget.num}ª Corda (${lockedTarget.note}) — toque a corda`
+      : "Aguardando nota limpa...";
     updateTu3LedBar(0, false);
   }
 

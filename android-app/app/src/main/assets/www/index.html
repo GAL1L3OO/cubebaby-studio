@@ -194,21 +194,34 @@
       <!-- ==================== VIEW 2: PALCO ==================== -->
       <section id="view-palco" class="view" aria-label="Modo Palco">
 
-        <!-- Chromatic Tuner Meter -->
+        <!-- Guided String + Chromatic Tuner Meter -->
         <div class="hw-card">
           <div class="tuner-head">
-            <span class="chain-title">AFINADOR CROMÁTICO</span>
+            <span class="chain-title">AFINADOR</span>
             <div class="tuner-head-right">
-              <span id="tuner-freq" class="mono-muted">440 Hz</span>
+              <span id="tuner-freq" class="mono-muted">Alvo 82.4 Hz</span>
               <button id="btn-tuner-toggle" type="button" class="btn-mini">ATIVAR</button>
             </div>
           </div>
 
+          <div class="select-row">
+            <label for="tuner-tuning-sel" class="select-lbl">TOM</label>
+            <select id="tuner-tuning-sel" class="hw-select">
+              <option value="E Standard">E Standard (E A D G B E)</option>
+              <option value="Eb Standard">Eb — Meio Tom Abaixo (Eb Ab Db Gb Bb Eb)</option>
+              <option value="Drop D">Drop D (D A D G B E)</option>
+              <option value="D Standard">D Standard (D G C F A D)</option>
+              <option value="Drop C">Drop C (C G C F A D)</option>
+            </select>
+          </div>
+
+          <div id="tuner-strings-grid" class="tuner-strings-grid" role="group" aria-label="Escolha a corda para travar o afinador"></div>
+
           <!-- Recessed Tuner Display -->
           <div class="tuner-well">
             <div class="tuner-readout">
-              <span id="tuner-note" class="tuner-note">--</span>
-              <span id="tuner-cents" class="tuner-status">Toque em ATIVAR</span>
+              <span id="tuner-note" class="tuner-note">E2</span>
+              <span id="tuner-cents" class="tuner-status">Travado na 6ª corda · Toque em ATIVAR</span>
             </div>
 
             <!-- 11-Segment Precision LED Scale (-50 to +50 cents) -->
@@ -227,9 +240,9 @@
                 <span class="tled"></span>
               </div>
               <div class="tuner-scale-labels">
-                <span>-50</span>
-                <span class="text-green">0</span>
-                <span>+50</span>
+                <span>↑ APERTE</span>
+                <span class="text-green">AFINADA</span>
+                <span>↓ AFROUXE</span>
               </div>
             </div>
           </div>

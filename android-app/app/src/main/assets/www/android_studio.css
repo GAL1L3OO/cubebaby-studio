@@ -1568,6 +1568,45 @@ textarea:focus-visible {
   }
 }
 
+.tuner-strings-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tuner-str-btn {
+  min-height: 48px;
+  border-radius: 4px;
+  background: #101113;
+  border: 1px solid var(--border);
+  color: var(--on-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 100ms ease-out, background-color 100ms ease-out, color 100ms ease-out;
+}
+
+.tuner-str-btn small {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.tuner-str-btn.active {
+  border-color: var(--primary);
+  background: rgba(217, 149, 61, 0.16);
+  color: var(--primary);
+}
+
+.tuner-str-btn.active small {
+  color: var(--primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

@@ -355,19 +355,112 @@
     if (sC) sC.textContent = `Preamp · ${ampShort} (Gain ${p.gain}%)`;
   }
 
-  /* ==================== 11-LED CHROMATIC TUNER ==================== */
+  /* ==================== GUIDED STRING + 11-LED CHROMATIC TUNER ==================== */
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const TUNINGS = {
+    "E Standard": [
+      { num: 6, note: "E2", freq: 82.41 },
+      { num: 5, note: "A2", freq: 110.00 },
+      { num: 4, note: "D3", freq: 146.83 },
+      { num: 3, note: "G3", freq: 196.00 },
+      { num: 2, note: "B3", freq: 246.94 },
+      { num: 1, note: "E4", freq: 329.63 },
+    ],
+    "Eb Standard": [
+      { num: 6, note: "Eb2", freq: 77.78 },
+      { num: 5, note: "Ab2", freq: 103.83 },
+      { num: 4, note: "Db3", freq: 138.59 },
+      { num: 3, note: "Gb3", freq: 185.00 },
+      { num: 2, note: "Bb3", freq: 233.08 },
+      { num: 1, note: "Eb4", freq: 311.13 },
+    ],
+    "Drop D": [
+      { num: 6, note: "D2", freq: 73.42 },
+      { num: 5, note: "A2", freq: 110.00 },
+      { num: 4, note: "D3", freq: 146.83 },
+      { num: 3, note: "G3", freq: 196.00 },
+      { num: 2, note: "B3", freq: 246.94 },
+      { num: 1, note: "E4", freq: 329.63 },
+    ],
+    "D Standard": [
+      { num: 6, note: "D2", freq: 73.42 },
+      { num: 5, note: "G2", freq: 98.00 },
+      { num: 4, note: "C3", freq: 130.81 },
+      { num: 3, note: "F3", freq: 174.61 },
+      { num: 2, note: "A3", freq: 220.00 },
+      { num: 1, note: "D4", freq: 293.66 },
+    ],
+    "Drop C": [
+      { num: 6, note: "C2", freq: 65.41 },
+      { num: 5, note: "G2", freq: 98.00 },
+      { num: 4, note: "C3", freq: 130.81 },
+      { num: 3, note: "F3", freq: 174.61 },
+      { num: 2, note: "A3", freq: 220.00 },
+      { num: 1, note: "D4", freq: 293.66 },
+    ],
+  };
+
+  let tunerTuning = "E Standard";
+  let tunerLockedIdx = 0;
+  let tunerFreqHist = [];
+  let tunerSmoothFreq = 0;
+  let tunerLastValid = 0;
+  let tunerSourceNode = null;
+
+  function renderAndroidTunerStrings() {
+    const grid = document.getElementById("tuner-strings-grid");
+    if (!grid) return;
+    const strings = TUNINGS[tunerTuning] || TUNINGS["E Standard"];
+    const autoBtn = `<button type="button" class="tuner-str-btn ${tunerLockedIdx === -1 ? "active" : ""}" data-tstr="-1"><span>AUTO</span><small>Livre</small></button>`;
+    grid.innerHTML = autoBtn + strings.map((s, i) => `
+      <button type="button" class="tuner-str-btn ${tunerLockedIdx === i ? "active" : ""}" data-tstr="${i}">
+        <span>${s.note}</span>
+        <small>${s.num}ª</small>
+      </button>`).join("");
+
+    grid.querySelectorAll("[data-tstr]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tunerLockedIdx = Number(btn.dataset.tstr);
+        tunerFreqHist = [];
+        tunerSmoothFreq = 0;
+        renderAndroidTunerStrings();
+        const target = tunerLockedIdx >= 0 ? strings[tunerLockedIdx] : null;
+        const nEl = document.getElementById("tuner-note");
+        const cEl = document.getElementById("tuner-cents");
+        const fEl = document.getElementById("tuner-freq");
+        if (target) {
+          if (nEl) { nEl.textContent = target.note; nEl.classList.remove("in-tune"); }
+          if (cEl) { cEl.textContent = `Travado na ${target.num}ª corda (${target.note})`; cEl.classList.remove("in-tune"); }
+          if (fEl) fEl.textContent = `Alvo ${target.freq.toFixed(1)} Hz`;
+        } else {
+          if (nEl) { nEl.textContent = "--"; nEl.classList.remove("in-tune"); }
+          if (cEl) { cEl.textContent = "Modo AUTO (livre)"; cEl.classList.remove("in-tune"); }
+          if (fEl) fEl.textContent = "440 Hz";
+        }
+        updateTunerLeds(null);
+      });
+    });
+  }
+
   function autoCorrelate(buf, sr) {
     let rms = 0;
     for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-    if (Math.sqrt(rms / buf.length) < 0.012) return -1;
+    if (Math.sqrt(rms / buf.length) < 0.014) return -1;
+    const minLag = Math.floor(sr / 700);
+    const maxLag = Math.min(buf.length - 2, Math.floor(sr / 55));
+    const corrs = new Float32Array(maxLag + 1);
     let bestOff = -1, bestCorr = 0;
-    for (let off = 24; off < 900; off++) {
+    for (let off = minLag; off <= maxLag; off++) {
       let c = 0;
-      for (let i = 0; i < buf.length - off; i++) c += buf[i] * buf[i + off];
+      for (let i = 0; i < buf.length - off; i += 2) c += buf[i] * buf[i + off];
+      corrs[off] = c;
       if (c > bestCorr) { bestCorr = c; bestOff = off; }
     }
-    return bestOff > 0 ? sr / bestOff : -1;
+    if (bestOff <= minLag || bestOff >= maxLag || bestCorr <= 0) return -1;
+    const y1 = corrs[bestOff - 1], y2 = corrs[bestOff], y3 = corrs[bestOff + 1];
+    const denom = y1 - 2 * y2 + y3;
+    const shift = denom !== 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (y1 - y3)) / denom)) : 0;
+    return sr / (bestOff + shift);
   }
 
   function updateTunerLeds(cents) {
@@ -391,15 +484,21 @@
     if (state.tunerRunning) {
       state.tunerRunning = false;
       cancelAnimationFrame(state.tunerRaf);
+      try { tunerSourceNode?.disconnect(); } catch (_) {}
+      tunerSourceNode = null;
       state.tunerStream?.getTracks().forEach((t) => t.stop());
       state.tunerStream = null;
+      tunerFreqHist = [];
+      tunerSmoothFreq = 0;
       btn.textContent = "ATIVAR";
       btn.classList.remove("active");
-      document.getElementById("tuner-note").textContent = "--";
+      const strings = TUNINGS[tunerTuning] || TUNINGS["E Standard"];
+      const target = tunerLockedIdx >= 0 ? strings[tunerLockedIdx] : null;
+      document.getElementById("tuner-note").textContent = target ? target.note : "--";
       document.getElementById("tuner-note").classList.remove("in-tune");
       document.getElementById("tuner-cents").textContent = "Afinador desligado";
       document.getElementById("tuner-cents").classList.remove("in-tune");
-      document.getElementById("tuner-freq").textContent = "440 Hz";
+      document.getElementById("tuner-freq").textContent = target ? `Alvo ${target.freq.toFixed(1)} Hz` : "440 Hz";
       updateTunerLeds(null);
       return;
     }
@@ -409,34 +508,76 @@
       state.audioCtx = ctx;
       if (ctx.state === "suspended") await ctx.resume();
       const src = ctx.createMediaStreamSource(stream);
+      tunerSourceNode = src;
       const an = ctx.createAnalyser();
-      an.fftSize = 2048;
+      an.fftSize = 4096;
       src.connect(an);
       const buf = new Float32Array(an.fftSize);
       state.tunerStream = stream;
       state.tunerRunning = true;
+      tunerFreqHist = [];
+      tunerSmoothFreq = 0;
       btn.textContent = "PARAR";
       btn.classList.add("active");
-      document.getElementById("tuner-cents").textContent = "Toque uma corda...";
+      document.getElementById("tuner-cents").textContent = "Toque a corda selecionada...";
 
       const tick = () => {
         if (!state.tunerRunning) return;
         an.getFloatTimeDomainData(buf);
-        const freq = autoCorrelate(buf, ctx.sampleRate);
-        if (freq > 60 && freq < 1100) {
-          const midi = 69 + 12 * Math.log2(freq / 440);
-          const nearest = Math.round(midi);
-          const cents = Math.round((midi - nearest) * 100);
-          const note = NOTE_NAMES[((nearest % 12) + 12) % 12];
-          const octave = Math.floor(nearest / 12) - 1;
+        const strings = TUNINGS[tunerTuning] || TUNINGS["E Standard"];
+        const target = tunerLockedIdx >= 0 ? strings[tunerLockedIdx] : null;
+        let freq = autoCorrelate(buf, ctx.sampleRate);
+
+        if (target && freq > 55 && freq < 700) {
+          const ratio = freq / target.freq;
+          if (ratio > 1.75 && ratio < 2.25) freq = freq / 2;
+          else if (ratio > 0.44 && ratio < 0.57) freq = freq * 2;
+        }
+
+        const now = performance.now();
+        if (freq > 55 && freq < 700) {
+          tunerFreqHist.push(freq);
+          if (tunerFreqHist.length > 5) tunerFreqHist.shift();
+          const sorted = [...tunerFreqHist].sort((a, b) => a - b);
+          const med = sorted[Math.floor(sorted.length / 2)];
+          if (tunerFreqHist.length >= 3 && Math.abs(freq - med) / med < 0.04) {
+            tunerLastValid = now;
+            tunerSmoothFreq = tunerSmoothFreq ? tunerSmoothFreq * 0.82 + med * 0.18 : med;
+          }
+        } else if (now - tunerLastValid > 850) {
+          tunerFreqHist = [];
+          tunerSmoothFreq = 0;
+          updateTunerLeds(null);
+        }
+
+        if (tunerSmoothFreq > 55 && tunerSmoothFreq < 700 && now - tunerLastValid <= 850) {
+          let label;
+          let cents;
+          if (target) {
+            label = target.note;
+            cents = Math.round(1200 * Math.log2(tunerSmoothFreq / target.freq));
+          } else {
+            const midi = 69 + 12 * Math.log2(tunerSmoothFreq / 440);
+            const nearest = Math.round(midi);
+            cents = Math.round((midi - nearest) * 100);
+            label = `${NOTE_NAMES[((nearest % 12) + 12) % 12]}${Math.floor(nearest / 12) - 1}`;
+          }
           const ok = Math.abs(cents) <= 5;
           const nEl = document.getElementById("tuner-note");
           const cEl = document.getElementById("tuner-cents");
-          nEl.textContent = `${note}${octave}`;
+          nEl.textContent = label;
           nEl.classList.toggle("in-tune", ok);
-          cEl.textContent = ok ? "0 ct · AFINADO" : `${cents > 0 ? "+" : ""}${cents} ct`;
+          let dirMsg = "✓ AFINADA!";
+          if (!ok) {
+            dirMsg = cents < 0
+              ? `↑ APERTE (${cents} ct)`
+              : `↓ AFROUXE (+${cents} ct)`;
+          }
+          cEl.textContent = dirMsg;
           cEl.classList.toggle("in-tune", ok);
-          document.getElementById("tuner-freq").textContent = `${freq.toFixed(1)} Hz`;
+          document.getElementById("tuner-freq").textContent = target
+            ? `${tunerSmoothFreq.toFixed(1)} / ${target.freq.toFixed(1)} Hz`
+            : `${tunerSmoothFreq.toFixed(1)} Hz`;
           updateTunerLeds(cents);
         }
         state.tunerRaf = requestAnimationFrame(tick);
@@ -692,7 +833,22 @@
       });
     });
 
-    document.getElementById("btn-tuner-toggle").addEventListener("click", toggleTuner);
+    document.getElementById("btn-tuner-toggle")?.addEventListener("click", toggleTuner);
+    document.getElementById("tuner-tuning-sel")?.addEventListener("change", (e) => {
+      tunerTuning = e.target.value;
+      tunerFreqHist = [];
+      tunerSmoothFreq = 0;
+      renderAndroidTunerStrings();
+      const strings = TUNINGS[tunerTuning] || TUNINGS["E Standard"];
+      const target = tunerLockedIdx >= 0 ? strings[tunerLockedIdx] : null;
+      if (target) {
+        const nEl = document.getElementById("tuner-note");
+        const fEl = document.getElementById("tuner-freq");
+        if (nEl) nEl.textContent = target.note;
+        if (fEl) fEl.textContent = `Alvo ${target.freq.toFixed(1)} Hz`;
+      }
+    });
+    renderAndroidTunerStrings();
 
     document.querySelectorAll(".genre-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
