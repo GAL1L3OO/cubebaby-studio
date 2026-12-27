@@ -1769,33 +1769,273 @@ async function populateAudioInputs(explicitKeepId = "") {
   const sel = document.getElementById("tuner-audio-device");
   const hSel = document.getElementById("hybrid-audio-device");
   const rSel = document.getElementById("rec-audio-device");
+  const mSel = document.getElementById("mon-input-device");
   if (!navigator.mediaDevices?.enumerateDevices) return;
   try {
     const devs = await navigator.mediaDevices.enumerateDevices();
     const inputs = devs.filter((d) => d.kind === "audioinput");
-    if (!inputs.length) return;
-    const currentKeep = explicitKeepId || hSel?.value || sel?.value || "";
-    let preferredId = currentKeep && inputs.some((d) => d.deviceId === currentKeep) ? currentKeep : "";
-    if (!preferredId) {
-      for (const d of inputs) {
+    if (inputs.length) {
+      const currentKeep = explicitKeepId || mSel?.value || hSel?.value || sel?.value || "";
+      let preferredId = currentKeep && inputs.some((d) => d.deviceId === currentKeep) ? currentKeep : "";
+      if (!preferredId) {
+        for (const d of inputs) {
+          const low = (d.label || "").toLowerCase();
+          if (low.includes("cube") || low.includes("usb") || low.includes("smartlink") || low.includes("cuvave") || low.includes("m-vave") || low.includes("jl_audio")) {
+            preferredId = d.deviceId;
+            break;
+          }
+        }
+      }
+      const htmlOpts = `<option value="">Entrada Padrão do Sistema</option>` +
+        inputs
+          .map(
+            (d, i) =>
+              `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === preferredId ? "selected" : ""}>${escapeHtml(d.label || `Entrada de Áudio #${i + 1} (libere mic para ver nome)`)}</option>`
+          )
+          .join("");
+      if (sel) sel.innerHTML = htmlOpts;
+      if (hSel) hSel.innerHTML = htmlOpts;
+      if (rSel) rSel.innerHTML = htmlOpts;
+      if (mSel) mSel.innerHTML = htmlOpts;
+    }
+    await populateAudioOutputs(devs);
+  } catch (_) {}
+}
+
+async function populateAudioOutputs(cachedDevs = null) {
+  const out1 = document.getElementById("mon-output-1");
+  const out2 = document.getElementById("mon-output-2");
+  if (!out1 && !out2) return;
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devs = cachedDevs || (await navigator.mediaDevices.enumerateDevices());
+    const outputs = devs.filter((d) => d.kind === "audiooutput" && d.deviceId !== "communications");
+    if (!outputs.length) return;
+
+    const savedOut1 = out1?.value || localStorage.getItem("cubebaby_mon_out1") || "";
+    const savedOut2 = out2?.value || localStorage.getItem("cubebaby_mon_out2") || "";
+
+    let pref1 = savedOut1 && outputs.some((d) => d.deviceId === savedOut1) ? savedOut1 : "";
+    if (!pref1) {
+      for (const d of outputs) {
         const low = (d.label || "").toLowerCase();
-        if (low.includes("cube") || low.includes("usb") || low.includes("smartlink") || low.includes("cuvave") || low.includes("m-vave")) {
-          preferredId = d.deviceId;
+        if (low.includes("nvidia") || low.includes("hdmi") || low.includes("displayport") || low.includes("monitor") || low.includes("ultragear") || low.includes("lg") || low.includes("samsung") || low.includes("dell") || low.includes("asus") || low.includes("amd high definition")) {
+          pref1 = d.deviceId;
           break;
         }
       }
     }
-    const htmlOpts = `<option value="">Entrada Padrão do Sistema</option>` +
-      inputs
+    const pref2 = savedOut2 && outputs.some((d) => d.deviceId === savedOut2) ? savedOut2 : "";
+
+    const opts1 = `<option value="">Saída Padrão do Windows</option>` +
+      outputs
         .map(
           (d, i) =>
-            `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === preferredId ? "selected" : ""}>${escapeHtml(d.label || `Entrada de Áudio #${i + 1} (libere mic para ver nome)`)}</option>`
+            `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === pref1 ? "selected" : ""}>${escapeHtml(d.label || `Saída de Áudio #${i + 1}`)}</option>`
         )
         .join("");
-    if (sel) sel.innerHTML = htmlOpts;
-    if (hSel) hSel.innerHTML = htmlOpts;
-    if (rSel) rSel.innerHTML = htmlOpts;
+    const opts2 = `<option value="">Desligada (só 1 saída)</option>` +
+      outputs
+        .map(
+          (d, i) =>
+            `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === pref2 ? "selected" : ""}>${escapeHtml(d.label || `Saída de Áudio #${i + 1}`)}</option>`
+        )
+        .join("");
+
+    if (out1) out1.innerHTML = opts1;
+    if (out2) out2.innerHTML = opts2;
   } catch (_) {}
+}
+
+/* ==================== LIVE AUDIO MONITOR (MONITOR SPEAKERS + OPTIONAL 2ND OUTPUT) ==================== */
+const liveMonitor = {
+  running: false,
+  stream: null,
+  sinks: [],
+  analyser: null,
+  vuBuf: null,
+  rafId: null,
+};
+
+function getMonitorGainValue() {
+  const el = document.getElementById("mon-volume");
+  const pct = el ? Number(el.value) : 100;
+  return Math.max(0, Math.min(2, pct / 100));
+}
+
+function updateMonitorVolume() {
+  const el = document.getElementById("mon-volume");
+  const valEl = document.getElementById("mon-volume-val");
+  const pct = el ? Number(el.value) : 100;
+  if (valEl) valEl.textContent = `${pct}%`;
+  localStorage.setItem("cubebaby_mon_vol", String(pct));
+  const gain = getMonitorGainValue();
+  for (const s of liveMonitor.sinks) {
+    if (s.gainNode && s.ctx) {
+      s.gainNode.gain.setTargetAtTime(gain, s.ctx.currentTime, 0.015);
+    }
+  }
+}
+
+async function createMonitorSink(stream, sinkId, attachAnalyser = false) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx({ latencyHint: "interactive" });
+  const source = ctx.createMediaStreamSource(stream);
+  const gainNode = ctx.createGain();
+  gainNode.gain.value = getMonitorGainValue();
+  source.connect(gainNode);
+
+  let analyser = null;
+  if (attachAnalyser) {
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    gainNode.connect(analyser);
+  }
+
+  let audioEl = null;
+  let routedDirect = false;
+  if (sinkId && typeof ctx.setSinkId === "function") {
+    try {
+      await ctx.setSinkId(sinkId);
+      gainNode.connect(ctx.destination);
+      routedDirect = true;
+    } catch (_) {
+      routedDirect = false;
+    }
+  } else if (!sinkId) {
+    gainNode.connect(ctx.destination);
+    routedDirect = true;
+  }
+
+  if (!routedDirect) {
+    const dest = ctx.createMediaStreamDestination();
+    gainNode.connect(dest);
+    audioEl = document.createElement("audio");
+    audioEl.autoplay = true;
+    audioEl.srcObject = dest.stream;
+    if (sinkId && typeof audioEl.setSinkId === "function") {
+      try {
+        await audioEl.setSinkId(sinkId);
+      } catch (_) {}
+    }
+    try {
+      await audioEl.play();
+    } catch (_) {}
+  }
+
+  if (ctx.state === "suspended") {
+    try { await ctx.resume(); } catch (_) {}
+  }
+  return { ctx, source, gainNode, analyser, audioEl, sinkId };
+}
+
+function updateMonitorUiState(active) {
+  const btn = document.getElementById("btn-monitor-toggle");
+  const lbl = document.getElementById("mon-toggle-label");
+  const pill = document.getElementById("btn-monitor-quick");
+  const pillText = document.getElementById("monitor-pill-text");
+  const vu = document.getElementById("mon-vu-fill");
+  if (btn) btn.classList.toggle("active", active);
+  if (lbl) lbl.textContent = active ? "Som no PC: LIGADO" : "Ouvir no PC / Monitor";
+  if (pill) {
+    pill.classList.toggle("online", active);
+    pill.classList.toggle("offline", !active);
+  }
+  if (pillText) pillText.textContent = active ? "Som PC: ON" : "Som PC: OFF";
+  if (!active && vu) vu.style.width = "0%";
+}
+
+function monitorVuLoop() {
+  if (!liveMonitor.running || !liveMonitor.analyser || !liveMonitor.vuBuf) return;
+  liveMonitor.analyser.getFloatTimeDomainData(liveMonitor.vuBuf);
+  let sum = 0;
+  for (let i = 0; i < liveMonitor.vuBuf.length; i++) sum += liveMonitor.vuBuf[i] * liveMonitor.vuBuf[i];
+  const rms = Math.sqrt(sum / liveMonitor.vuBuf.length);
+  const pct = Math.min(100, Math.round(rms * 380));
+  const vu = document.getElementById("mon-vu-fill");
+  if (vu) vu.style.width = `${pct}%`;
+  liveMonitor.rafId = requestAnimationFrame(monitorVuLoop);
+}
+
+async function stopLiveMonitor() {
+  liveMonitor.running = false;
+  if (liveMonitor.rafId) {
+    cancelAnimationFrame(liveMonitor.rafId);
+    liveMonitor.rafId = null;
+  }
+  for (const s of liveMonitor.sinks) {
+    try { if (s.audioEl) { s.audioEl.pause(); s.audioEl.srcObject = null; } } catch (_) {}
+    try { if (s.ctx) await s.ctx.close(); } catch (_) {}
+  }
+  liveMonitor.sinks = [];
+  liveMonitor.analyser = null;
+  liveMonitor.vuBuf = null;
+  if (liveMonitor.stream) {
+    liveMonitor.stream.getTracks().forEach((t) => t.stop());
+    liveMonitor.stream = null;
+  }
+  updateMonitorUiState(false);
+}
+
+async function startLiveMonitor() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showToast("Seu navegador não suporta captura de áudio USB.");
+    return;
+  }
+  await stopLiveMonitor();
+  try {
+    const inId = document.getElementById("mon-input-device")?.value || "";
+    const constraints = {
+      audio: {
+        ...(inId ? { deviceId: { exact: inId } } : {}),
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    };
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    liveMonitor.stream = stream;
+
+    // Atualiza nomes reais das entradas e saídas após liberar permissão
+    await populateAudioInputs(inId);
+
+    const out1El = document.getElementById("mon-output-1");
+    const out2El = document.getElementById("mon-output-2");
+    const out1Id = out1El?.value || "";
+    const out2Id = out2El?.value || "";
+    localStorage.setItem("cubebaby_mon_out1", out1Id);
+    localStorage.setItem("cubebaby_mon_out2", out2Id);
+
+    const sink1 = await createMonitorSink(stream, out1Id, true);
+    liveMonitor.sinks.push(sink1);
+    liveMonitor.analyser = sink1.analyser;
+    liveMonitor.vuBuf = new Float32Array(sink1.analyser.fftSize);
+
+    if (out2Id && out2Id !== out1Id) {
+      const sink2 = await createMonitorSink(stream, out2Id, false);
+      liveMonitor.sinks.push(sink2);
+    }
+
+    liveMonitor.running = true;
+    updateMonitorUiState(true);
+    monitorVuLoop();
+
+    const out1Label = out1El?.options[out1El.selectedIndex]?.text || "Saída Padrão";
+    const dualMsg = out2Id && out2Id !== out1Id ? " + 2ª saída ativa" : "";
+    showToast(`Som da Cube Baby ativo em: ${out1Label}${dualMsg}`);
+  } catch (err) {
+    await stopLiveMonitor();
+    showToast(`Erro ao ligar monitoramento de áudio: ${err.message}`);
+  }
+}
+
+async function toggleLiveMonitor() {
+  if (liveMonitor.running) {
+    await stopLiveMonitor();
+    showToast("Monitoramento no PC desligado.");
+  } else {
+    await startLiveMonitor();
+  }
 }
 
 function detectPitchAutocorrelation(buf, sampleRate) {
@@ -3329,6 +3569,27 @@ function bindEvents() {
   document.getElementById("tuner-sensitivity")?.addEventListener("input", (e) => {
     tuner.sensitivity = Number(e.target.value);
     document.getElementById("tuner-sens-val").textContent = String(tuner.sensitivity);
+  });
+  document.getElementById("btn-monitor-toggle")?.addEventListener("click", toggleLiveMonitor);
+  document.getElementById("btn-monitor-quick")?.addEventListener("click", toggleLiveMonitor);
+  document.getElementById("mon-volume")?.addEventListener("input", updateMonitorVolume);
+  const savedMonVol = localStorage.getItem("cubebaby_mon_vol");
+  if (savedMonVol !== null && document.getElementById("mon-volume")) {
+    document.getElementById("mon-volume").value = savedMonVol;
+    updateMonitorVolume();
+  }
+  document.getElementById("btn-mon-refresh")?.addEventListener("click", async () => {
+    await populateAudioInputs();
+    showToast("Entradas e saídas de áudio atualizadas!");
+  });
+  ["mon-input-device", "mon-output-1", "mon-output-2"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", async () => {
+      if (id === "mon-output-1") localStorage.setItem("cubebaby_mon_out1", document.getElementById(id).value);
+      if (id === "mon-output-2") localStorage.setItem("cubebaby_mon_out2", document.getElementById(id).value);
+      if (liveMonitor.running) {
+        await startLiveMonitor();
+      }
+    });
   });
   document.getElementById("chat-form")?.addEventListener("submit", handleChatSubmit);
   document.getElementById("btn-chat-clear")?.addEventListener("click", () => {

@@ -3270,6 +3270,143 @@ textarea:focus-visible,
   box-shadow: inset 0 0 0 1px var(--accent-amber);
 }
 
+/* ==================== LIVE AUDIO MONITOR BAR (MONITOR SPEAKERS / DUAL OUTPUT) ==================== */
+.audio-monitor-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 18px;
+  background: #17191E;
+  border-bottom: 1px solid var(--border);
+}
+
+.mon-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: #202329;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+
+.mon-toggle-btn:hover {
+  border-color: var(--accent-amber);
+}
+
+.mon-toggle-btn.active {
+  background: rgba(121, 186, 150, 0.16);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+.mon-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #555B66;
+  flex-shrink: 0;
+}
+
+.mon-toggle-btn.active .mon-led {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(121, 186, 150, 0.75);
+}
+
+.mon-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.mon-field select {
+  min-height: 30px;
+  max-width: 210px;
+  background: #101113;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 8px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.mon-vol-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.mon-vol-field input[type="range"] {
+  width: 78px;
+  accent-color: var(--accent-amber);
+}
+
+#mon-volume-val {
+  min-width: 36px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-vu-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.mon-vu-track {
+  width: 68px;
+  height: 8px;
+  border-radius: 4px;
+  background: #101113;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.mon-vu-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #79BA96 0%, #D9953D 78%, #EE8280 100%);
+  transition: width 45ms linear;
+}
+
+.mon-refresh-btn {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: #202329;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.mon-refresh-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-amber);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

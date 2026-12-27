@@ -92,6 +92,10 @@
             <span class="slot-ind-label">SLOT</span>
             <span id="topbar-slot-value" class="slot-ind-val">A</span>
           </div>
+          <button id="btn-monitor-quick" class="status-pill offline clickable" type="button" title="Ligar/Desligar monitoramento do som da guitarra no monitor ou fone">
+            <span class="dot"></span>
+            <span id="monitor-pill-text">Som PC: OFF</span>
+          </button>
           <button id="usb-pill" class="status-pill offline clickable" title="Clique para escanear a Cube Baby conectada via USB">
             <span class="dot"></span>
             <span id="usb-pill-text">Cube Baby USB: escaneando...</span>
@@ -102,6 +106,34 @@
           </button>
         </div>
       </header>
+
+      <div class="audio-monitor-bar" id="audio-monitor-bar" aria-label="Monitor de Saída de Áudio no PC">
+        <button id="btn-monitor-toggle" class="mon-toggle-btn" type="button">
+          <span class="mon-led"></span>
+          <span id="mon-toggle-label">Ouvir no PC / Monitor</span>
+        </button>
+        <label class="mon-field" title="Entrada USB da Cube Baby">
+          <span>Entrada</span>
+          <select id="mon-input-device"><option value="">Cube Baby / Padrão</option></select>
+        </label>
+        <label class="mon-field" title="Escolha o alto-falante do monitor (HDMI/DisplayPort) ou sua caixa principal">
+          <span>Saída 1 (Monitor)</span>
+          <select id="mon-output-1"><option value="">Saída Padrão do Windows</option></select>
+        </label>
+        <label class="mon-field" title="Opcional: toque no monitor e no fone ao mesmo tempo">
+          <span>Saída 2 (Opcional)</span>
+          <select id="mon-output-2"><option value="">Desligada (só 1 saída)</option></select>
+        </label>
+        <label class="mon-vol-field" title="Volume do monitoramento no PC">
+          <span>Vol</span>
+          <input id="mon-volume" type="range" min="0" max="200" value="100" />
+          <span id="mon-volume-val">100%</span>
+        </label>
+        <div class="mon-vu-wrap" title="Nível do sinal da guitarra chegando via USB">
+          <div class="mon-vu-track"><div id="mon-vu-fill" class="mon-vu-fill"></div></div>
+        </div>
+        <button id="btn-mon-refresh" class="mon-refresh-btn" type="button" title="Atualizar lista de entradas e saídas de áudio">↻</button>
+      </div>
 
       <main class="container">
     <!-- ==================== TAB 1: ESTÚDIO & IA ==================== -->
