@@ -350,5 +350,15 @@ class MainActivity : AppCompatActivity() {
         fun searchCommunityPresetsJson(query: String, sort: String, page: Int, limit: Int): String {
             return CommunityPresetsClient.searchJson(query, sort, page, limit)
         }
+
+        @JavascriptInterface
+        fun checkAppUpdateJson(): String {
+            return AppUpdater.checkUpdateJson(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun installAppUpdateJson(assetUrl: String, assetName: String): String {
+            return AppUpdater.downloadAndInstallApkJson(this@MainActivity, assetUrl, assetName)
+        }
     }
 }

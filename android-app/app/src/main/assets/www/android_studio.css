@@ -1785,3 +1785,41 @@ textarea:focus-visible {
   color: var(--muted);
   font-size: 13px;
 }
+
+/* ==================== AUTO-ATUALIZAÇÃO ANDROID ==================== */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(217, 149, 61, 0.14);
+  border-bottom: 1px solid rgba(217, 149, 61, 0.45);
+}
+
+.update-banner-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.update-banner .btn-primary,
+.update-banner .btn-elevated {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.update-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}

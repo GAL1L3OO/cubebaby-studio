@@ -573,5 +573,24 @@ class TestSecurityAndOptimizations(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_app_updater_semver_and_host_guard(self) -> None:
+        from cubebaby_studio.storage.app_updater import (
+            _validate_github_download_url,
+            is_newer_version,
+            parse_version,
+        )
+
+        self.assertEqual(parse_version("v2.1.0"), (2, 1, 0))
+        self.assertTrue(is_newer_version("v2.2.0", "2.1.0"))
+        self.assertTrue(is_newer_version("2.1.1", "2.1.0"))
+        self.assertFalse(is_newer_version("v2.1.0", "2.1.0"))
+        self.assertFalse(is_newer_version("2.0.9", "2.1.0"))
+
+        with self.assertRaises(ValueError):
+            _validate_github_download_url("file:///C:/Windows/win.ini")
+        with self.assertRaises(ValueError):
+            _validate_github_download_url("https://" + "untrusted.invalid/app.exe")
+
+
 if __name__ == "__main__":
     unittest.main()

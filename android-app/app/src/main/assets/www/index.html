@@ -40,6 +40,15 @@
       </div>
     </header>
 
+    <!-- Banner de Atualização Disponível -->
+    <div id="update-banner" class="update-banner hidden" role="status">
+      <span id="update-banner-text" class="update-banner-text">Nova versão disponível</span>
+      <div class="update-banner-actions">
+        <button id="btn-banner-update" type="button" class="btn-primary">Atualizar</button>
+        <button id="btn-banner-dismiss" type="button" class="btn-elevated" aria-label="Dispensar">×</button>
+      </div>
+    </div>
+
     <!-- Main Content Views -->
     <main class="main-content">
 
@@ -501,6 +510,17 @@
           <span class="led-dot" aria-hidden="true"></span>
           <span id="offline-mode-lbl">OFF</span>
         </button>
+      </div>
+
+      <div class="offline-row update-row">
+        <div>
+          <div class="offline-title">Atualização do App</div>
+          <div id="android-update-status" class="offline-sub">Versão instalada: v2.1.0</div>
+        </div>
+        <div class="update-row-actions">
+          <button id="btn-android-check-update" type="button" class="btn-elevated">Verificar</button>
+          <button id="btn-android-install-update" type="button" class="btn-primary hidden">Instalar</button>
+        </div>
       </div>
 
       <pre id="diag-logs" class="diag-log-box">Aguardando logs USB-OTG...</pre>

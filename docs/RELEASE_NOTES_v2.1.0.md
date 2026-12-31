@@ -4,6 +4,10 @@ Versão **2.1.0** do **CubeBaby Studio** para **Cuvave / M-VAVE Cube Baby (Guita
 
 ## Novidades da v2.1.0
 
+### Atualização Automática (PC + Android)
+- **Windows (`CubeBabyStudio.exe`)**: checagem automática via GitHub Releases, botão **Atualizar** no topo, download validado (cabeçalho PE `MZ`, limite de 150 MB), substituição automática do executável e reinício sem apagar dados/presets.
+- **Android (`APK`)**: banner automático quando sai nova versão + botão **Verificar / Instalar** no menu de diagnóstico, baixando o APK para cache privado e abrindo o instalador nativo via `FileProvider` (atualiza por cima sem perder presets).
+
 ### Biblioteca Online da Comunidade
 - Integração funcional com a biblioteca online (`cube-baby-presets.vercel.app`) para buscar, visualizar e baixar presets diretamente para a biblioteca local SQLite.
 - Integração automática de sugestões da comunidade nas respostas do Engenheiro de Timbres (respeitando o **Modo 100% Offline** quando ativado).

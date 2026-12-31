@@ -117,6 +117,9 @@
           <button id="btn-ai-config-open" class="icon-pill clickable" type="button" title="Configurar provedor de IA Online (Gemini, Groq, OpenAI, Gratuita)">
             <span>IA Online</span>
           </button>
+          <button id="btn-check-update" class="icon-pill clickable" type="button" title="Verificar e instalar atualizações automáticas do CubeBaby Studio">
+            <span id="update-pill-label">Atualizar</span>
+          </button>
           <button id="btn-theme-toggle" class="icon-pill clickable" title="Alternar entre Dark Studio e Light Studio">
             <span id="theme-icon">☀</span>
             <span id="theme-label">Light</span>
@@ -1138,6 +1141,28 @@
           <button type="submit" class="btn btn-primary">Salvar IA</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal de Atualização Automática (GitHub Releases) -->
+  <div id="update-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+    <div class="modal-card" style="max-width:520px">
+      <div class="modal-header">
+        <h3 id="update-modal-title">Atualizações do CubeBaby Studio</h3>
+        <button id="btn-close-update-modal" class="btn-icon" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-form">
+        <div id="update-version-row" class="notice-box notice-info" style="margin:0;font-size:13px">
+          Verificando última versão no GitHub...
+        </div>
+        <pre id="update-notes-box" style="display:none;max-height:220px;overflow:auto;margin:0;padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.28);border:1px solid var(--border);font-size:12px;line-height:1.5;white-space:pre-wrap"></pre>
+        <div id="update-progress-msg" class="hint" style="min-height:18px"></div>
+        <div class="modal-actions">
+          <a id="link-update-release" href="#" target="_blank" rel="noopener" class="btn btn-ghost" style="display:none;text-decoration:none">Ver no GitHub</a>
+          <button type="button" id="btn-update-recheck" class="btn btn-ghost">Verificar</button>
+          <button type="button" id="btn-update-apply" class="btn btn-primary" style="display:none">Baixar e Atualizar Agora</button>
+        </div>
+      </div>
     </div>
   </div>
 

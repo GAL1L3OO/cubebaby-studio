@@ -1153,10 +1153,87 @@
 
     window.addEventListener("android-usb-changed", () => refreshUsbStatus(true));
 
+    /* Auto-atualização do App Android via GitHub Releases */
+    let androidUpdateInfo = null;
+    const updBanner = document.getElementById("update-banner");
+    const updBannerText = document.getElementById("update-banner-text");
+    const updStatusEl = document.getElementById("android-update-status");
+    const updCheckBtn = document.getElementById("btn-android-check-update");
+    const updInstallBtn = document.getElementById("btn-android-install-update");
+
+    function checkAndroidUpdate(silent) {
+      if (state.offlineOnly) {
+        if (!silent && updStatusEl) updStatusEl.textContent = "Desative o Modo 100% Offline para verificar.";
+        return;
+      }
+      if (!window.AndroidCubeBaby || typeof window.AndroidCubeBaby.checkAppUpdateJson !== "function") {
+        if (!silent && updStatusEl) updStatusEl.textContent = "Disponível apenas no APK instalado.";
+        return;
+      }
+      if (!silent && updStatusEl) updStatusEl.textContent = "Verificando no GitHub...";
+      setTimeout(() => {
+        try {
+          const data = JSON.parse(window.AndroidCubeBaby.checkAppUpdateJson());
+          androidUpdateInfo = data;
+          if (!data.ok) {
+            if (!silent && updStatusEl) updStatusEl.textContent = data.error || "Erro ao consultar GitHub.";
+            return;
+          }
+          if (data.update_available && data.asset_url) {
+            const sizeMb = data.asset_size ? ` (${(data.asset_size / (1024 * 1024)).toFixed(1)} MB)` : "";
+            if (updStatusEl) updStatusEl.textContent = `Nova v${data.latest_version} disponível${sizeMb} (atual v${data.current_version})`;
+            updInstallBtn?.classList.remove("hidden");
+            if (updBannerText) updBannerText.textContent = `Nova versão v${data.latest_version} disponível!`;
+            updBanner?.classList.remove("hidden");
+          } else {
+            if (updStatusEl) updStatusEl.textContent = `Atualizado (v${data.current_version})`;
+            updInstallBtn?.classList.add("hidden");
+            updBanner?.classList.add("hidden");
+            if (!silent) toast(`Você já está na última versão (v${data.current_version}).`);
+          }
+        } catch (err) {
+          if (!silent && updStatusEl) updStatusEl.textContent = "Falha ao verificar atualizações.";
+        }
+      }, 40);
+    }
+
+    function installAndroidUpdate() {
+      if (!androidUpdateInfo || !androidUpdateInfo.asset_url) {
+        checkAndroidUpdate(false);
+        return;
+      }
+      if (!window.AndroidCubeBaby || typeof window.AndroidCubeBaby.installAppUpdateJson !== "function") return;
+      if (updStatusEl) updStatusEl.textContent = "Baixando APK... aguarde alguns segundos.";
+      toast("Baixando nova versão do APK...");
+      if (updInstallBtn) updInstallBtn.disabled = true;
+      setTimeout(() => {
+        try {
+          const res = JSON.parse(window.AndroidCubeBaby.installAppUpdateJson(androidUpdateInfo.asset_url, androidUpdateInfo.asset_name || "CubeBabyStudio-update.apk"));
+          if (res.ok) {
+            if (updStatusEl) updStatusEl.textContent = res.message || "Instalador aberto.";
+            toast(res.message || "Confirme a atualização no Android.");
+          } else {
+            if (updStatusEl) updStatusEl.textContent = res.error || "Erro ao baixar APK.";
+            toast(res.error || "Erro ao baixar APK.");
+          }
+        } catch (err) {
+          if (updStatusEl) updStatusEl.textContent = "Erro ao instalar atualização.";
+        } finally {
+          if (updInstallBtn) updInstallBtn.disabled = false;
+        }
+      }, 60);
+    }
+
+    updCheckBtn?.addEventListener("click", () => checkAndroidUpdate(false));
+    updInstallBtn?.addEventListener("click", installAndroidUpdate);
+    document.getElementById("btn-banner-update")?.addEventListener("click", installAndroidUpdate);
+    document.getElementById("btn-banner-dismiss")?.addEventListener("click", () => updBanner?.classList.add("hidden"));
+
     renderPedal();
     renderPresets();
     loadCatalogPresets();
     refreshUsbStatus(true);
     setInterval(() => { if (!document.hidden) refreshUsbStatus(false); }, 3000);
+    setTimeout(() => checkAndroidUpdate(true), 3500);
   });
 })();

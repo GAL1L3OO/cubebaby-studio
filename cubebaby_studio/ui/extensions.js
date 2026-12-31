@@ -782,5 +782,145 @@
       }
       e.target.value = "";
     });
+
+    /* ==================== 4. AUTO-ATUALIZAÇÃO (GITHUB RELEASES) ==================== */
+    let lastUpdateInfo = null;
+    const updateModal = document.getElementById("update-modal");
+    const updatePill = document.getElementById("btn-check-update");
+    const updatePillLbl = document.getElementById("update-pill-label");
+    const updateVersionRow = document.getElementById("update-version-row");
+    const updateNotesBox = document.getElementById("update-notes-box");
+    const updateProgressMsg = document.getElementById("update-progress-msg");
+    const updateApplyBtn = document.getElementById("btn-update-apply");
+    const updateRecheckBtn = document.getElementById("btn-update-recheck");
+    const updateReleaseLink = document.getElementById("link-update-release");
+
+    function renderUpdateModal(info) {
+      if (!updateVersionRow) return;
+      if (!info) {
+        updateVersionRow.className = "notice-box notice-info";
+        updateVersionRow.textContent = "Verificando última versão no GitHub...";
+        if (updateNotesBox) updateNotesBox.style.display = "none";
+        if (updateApplyBtn) updateApplyBtn.style.display = "none";
+        return;
+      }
+      if (!info.ok) {
+        updateVersionRow.className = "notice-box notice-warn";
+        updateVersionRow.textContent = info.error || "Não foi possível consultar o GitHub.";
+        if (updateNotesBox) updateNotesBox.style.display = "none";
+        if (updateApplyBtn) updateApplyBtn.style.display = "none";
+        return;
+      }
+      if (updateReleaseLink && info.release_url) {
+        updateReleaseLink.href = info.release_url;
+        updateReleaseLink.style.display = "";
+      }
+      if (info.update_available) {
+        const sizeMb = info.asset_size ? ` (${(info.asset_size / (1024 * 1024)).toFixed(1)} MB)` : "";
+        updateVersionRow.className = "notice-box notice-ok";
+        updateVersionRow.innerHTML = `Nova versão <strong>v${escapeHtml(info.latest_version)}</strong> disponível! Você está na <strong>v${escapeHtml(info.current_version)}</strong>.${escapeHtml(sizeMb)}`;
+        if (updatePillLbl) updatePillLbl.textContent = `Atualizar v${info.latest_version}`;
+        if (updatePill) updatePill.style.borderColor = "var(--accent-amber)";
+        if (updateNotesBox) {
+          updateNotesBox.textContent = info.release_notes || "Sem notas adicionais na release.";
+          updateNotesBox.style.display = "block";
+        }
+        if (updateApplyBtn) {
+          updateApplyBtn.style.display = "";
+          updateApplyBtn.disabled = false;
+          updateApplyBtn.textContent = info.install_mode === "windows_exe"
+            ? "Baixar e Atualizar Agora"
+            : "Atualizar via Git Pull";
+        }
+      } else {
+        updateVersionRow.className = "notice-box notice-info";
+        updateVersionRow.innerHTML = `Você já está na versão mais recente: <strong>v${escapeHtml(info.current_version)}</strong>.`;
+        if (updatePillLbl) updatePillLbl.textContent = `v${info.current_version}`;
+        if (updatePill) updatePill.style.borderColor = "";
+        if (updateNotesBox) updateNotesBox.style.display = "none";
+        if (updateApplyBtn) updateApplyBtn.style.display = "none";
+      }
+    }
+
+    async function checkDesktopUpdate(silent = false) {
+      const offlineOnly = typeof window.isOfflineMode === "function" && window.isOfflineMode();
+      if (offlineOnly) {
+        if (!silent) {
+          renderUpdateModal({ ok: false, error: "Modo 100% Offline ativado. Desative-o no topo para buscar atualizações." });
+        }
+        return;
+      }
+      if (!silent) {
+        renderUpdateModal(null);
+        if (updateProgressMsg) updateProgressMsg.textContent = "";
+      }
+      try {
+        const res = await fetch("/api/system/update-check");
+        const data = await res.json();
+        lastUpdateInfo = data;
+        renderUpdateModal(data);
+        if (silent && data.ok && data.update_available) {
+          showToast(`Nova versão v${data.latest_version} disponível! Clique em "Atualizar" no topo.`);
+        }
+      } catch (err) {
+        if (!silent) renderUpdateModal({ ok: false, error: `Erro ao verificar atualizações: ${err.message}` });
+      }
+    }
+
+    async function waitForRestartAndReload() {
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 1200));
+        try {
+          const r = await fetch("/api/health", { cache: "no-store" });
+          if (r.ok) {
+            window.location.reload();
+            return;
+          }
+        } catch (_) {}
+      }
+      if (updateProgressMsg) {
+        updateProgressMsg.textContent = "O novo executável foi iniciado. Se a página não recarregar sozinha, aperte F5.";
+      }
+    }
+
+    updatePill?.addEventListener("click", () => {
+      updateModal?.classList.remove("hidden");
+      checkDesktopUpdate(false);
+    });
+    document.getElementById("btn-close-update-modal")?.addEventListener("click", () => {
+      updateModal?.classList.add("hidden");
+    });
+    updateRecheckBtn?.addEventListener("click", () => checkDesktopUpdate(false));
+    updateApplyBtn?.addEventListener("click", async () => {
+      if (!lastUpdateInfo) return;
+      updateApplyBtn.disabled = true;
+      updateApplyBtn.textContent = "Baixando e instalando...";
+      if (updateProgressMsg) {
+        updateProgressMsg.textContent = "Baixando a nova versão do GitHub. Não feche o programa...";
+      }
+      try {
+        const res = await fetch("/api/system/update-apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ asset_url: lastUpdateInfo.asset_url || "" }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || "Falha ao aplicar atualização");
+        if (updateProgressMsg) updateProgressMsg.textContent = data.message || "Atualização aplicada!";
+        showToast(data.message || "Atualização aplicada!");
+        if (data.restarting) {
+          waitForRestartAndReload();
+        } else {
+          updateApplyBtn.textContent = "Atualizado!";
+        }
+      } catch (err) {
+        if (updateProgressMsg) updateProgressMsg.textContent = `Erro: ${err.message}`;
+        updateApplyBtn.disabled = false;
+        updateApplyBtn.textContent = "Tentar Novamente";
+      }
+    });
+
+    // Checagem silenciosa 3s após abrir o app (respeitando Modo Offline)
+    setTimeout(() => checkDesktopUpdate(true), 3000);
   });
 })();

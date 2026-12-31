@@ -56,6 +56,8 @@ from cubebaby_studio.storage import (
     decode_base64_wav,
     encode_share_code,
 )
+from cubebaby_studio import __version__
+from cubebaby_studio.storage.app_updater import check_for_updates, download_and_apply_update
 from cubebaby_studio.storage.security_utils import sanitize_content_disposition_filename
 
 
@@ -230,9 +232,15 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "app": "CubeBaby Studio",
+                    "version": __version__,
                     "lan_pin_enabled": bool(self.server.lan_pin),
                 },
             )
+            return
+
+        if path == "/api/system/update-check":
+            res = check_for_updates()
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
             return
 
         if path == "/api/hardware":
@@ -494,6 +502,11 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/ai/test":
             res = self.server.ai_client.test_connection()
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/system/update-apply":
+            res = download_and_apply_update(asset_url=body.get("asset_url"))
             self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
             return
 
