@@ -201,8 +201,8 @@ class TestHttpApiIntegration(unittest.TestCase):
             thread.start()
             base = f"http://127.0.0.1:{port}"
             try:
-                # GET /api/hardware/detect
-                with urllib.request.urlopen(f"{base}/api/hardware/detect", timeout=3) as resp:
+                # GET /api/hardware/detect (varredura profunda via PowerShell pode levar >3s em runners de CI)
+                with urllib.request.urlopen(f"{base}/api/hardware/detect", timeout=15) as resp:
                     det = json.loads(resp.read().decode("utf-8"))
                 self.assertIn("connected", det)
                 self.assertIn("status", det)
