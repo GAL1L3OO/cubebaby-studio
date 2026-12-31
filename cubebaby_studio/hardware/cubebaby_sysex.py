@@ -17,7 +17,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .hardware_spec import CubeBabyPatch, clamp_int
-from .midi_probe import CALLBACK_FUNCTION, MIM_LONGDATA, explain_winmm_error, format_hex, list_midi_ports
+from .midi_probe import CALLBACK_FUNCTION, MIDI_IO_LOCK, MIM_LONGDATA, explain_winmm_error, format_hex, list_midi_ports
 
 ACK_FRAME = bytes.fromhex("f0 00 32 01 08 00 00 00 00 7f 01 f7")
 
@@ -199,7 +199,22 @@ def _exchange_sysex_windows(
     out_port_id: Optional[int] = None,
     timeout_per_frame: float = 0.8,
 ) -> Dict[str, Any]:
-    """Abre WinMM MIDI IN/OUT no Windows, envia cada frame SysEx e coleta a resposta correspondente."""
+    """Abre WinMM MIDI IN/OUT no Windows (serializado por lock), envia cada frame SysEx e coleta a resposta."""
+    with MIDI_IO_LOCK:
+        return _exchange_sysex_windows_unlocked(
+            frames_out=frames_out,
+            in_port_id=in_port_id,
+            out_port_id=out_port_id,
+            timeout_per_frame=timeout_per_frame,
+        )
+
+
+def _exchange_sysex_windows_unlocked(
+    frames_out: List[bytes],
+    in_port_id: Optional[int] = None,
+    out_port_id: Optional[int] = None,
+    timeout_per_frame: float = 0.8,
+) -> Dict[str, Any]:
     if platform.system() != "Windows":
         return {"ok": False, "error": "Envio USB-MIDI WinMM disponível apenas no Windows.", "responses": []}
 
@@ -475,6 +490,39 @@ def send_live_param_to_hardware(
         "param_id": pid,
         "hw_value": hw_val,
         "ack_received": ack_ok,
+    }
+
+
+def send_live_patch_to_hardware(
+    slot_letter: str,
+    patch_data: Dict[str, Any],
+    in_port_id: Optional[int] = None,
+    out_port_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Envia múltiplos controles de um patch em uma única sessão WinMM MIDI (evita 13 open/close)."""
+    letter = (slot_letter or "A").strip().upper()
+    if letter not in SLOT_TO_INDEX:
+        return {"ok": False, "error": "Slot inválido. Use A, B ou C."}
+    slot_idx = SLOT_TO_INDEX[letter]
+    frames: List[bytes] = []
+    sent_knobs: List[str] = []
+    for knob_name in KNOB_TO_LIVE_PARAM:
+        if knob_name not in patch_data:
+            continue
+        pid, hw_val = encode_knob_for_live_ram(knob_name, patch_data[knob_name])
+        frames.append(build_write_ram_param_frame(slot_idx, pid, hw_val))
+        sent_knobs.append(knob_name)
+    if not frames:
+        return {"ok": True, "slot": letter, "sent": []}
+    ex = _exchange_sysex_windows(frames, in_port_id=in_port_id, out_port_id=out_port_id, timeout_per_frame=0.35)
+    if not ex["ok"]:
+        return {"ok": False, "slot": letter, "sent": [], "error": ex.get("error")}
+    acks = sum(1 for r in ex["responses"] if r == ACK_FRAME)
+    return {
+        "ok": acks > 0 or len(frames) == 0,
+        "slot": letter,
+        "sent": sent_knobs,
+        "acks_received": acks,
     }
 
 

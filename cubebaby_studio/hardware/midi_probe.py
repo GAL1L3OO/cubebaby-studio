@@ -14,11 +14,15 @@ from __future__ import annotations
 
 import ctypes
 import platform
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .device_detector import classify_device
+
+# Lock global para evitar concorrência WinMM (MMSYSERR_ALLOCATED) entre threads HTTP
+MIDI_IO_LOCK = threading.Lock()
 
 # Códigos de erro mais comuns do Windows WinMM
 WINMM_ERROR_MESSAGES: Dict[int, str] = {
@@ -180,6 +184,19 @@ def run_readonly_midi_probe(
     listen_seconds: float = 1.5,
 ) -> Dict[str, Any]:
     """Executa sonda MIDI somente-leitura no Windows (Device Inquiry + escuta passiva)."""
+    with MIDI_IO_LOCK:
+        return _run_readonly_midi_probe_unlocked(
+            in_port_id=in_port_id,
+            out_port_id=out_port_id,
+            listen_seconds=listen_seconds,
+        )
+
+
+def _run_readonly_midi_probe_unlocked(
+    in_port_id: Optional[int] = None,
+    out_port_id: Optional[int] = None,
+    listen_seconds: float = 1.5,
+) -> Dict[str, Any]:
     checked_at = datetime.now(timezone.utc).isoformat()
     ports = list_midi_ports()
 

@@ -5,11 +5,14 @@ from __future__ import annotations
 import base64
 import io
 import json
+import threading
 import uuid
 import wave
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
+
+from cubebaby_studio.storage.security_utils import atomic_write_text
 
 
 class RecordingStore:
@@ -19,6 +22,7 @@ class RecordingStore:
         self.rec_dir = Path(data_dir) / "recordings"
         self.index_path = self.rec_dir / "index.json"
         self.rec_dir.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
 
     def _load_index(self) -> List[Dict[str, Any]]:
         if not self.index_path.is_file():
@@ -30,7 +34,7 @@ class RecordingStore:
             return []
 
     def _save_index(self, items: List[Dict[str, Any]]) -> None:
-        self.index_path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+        atomic_write_text(self.index_path, json.dumps(items, ensure_ascii=False, indent=2))
 
     def list_recordings(self) -> List[Dict[str, Any]]:
         return self._load_index()
@@ -78,30 +82,32 @@ class RecordingStore:
             "size_bytes": len(wav_bytes),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        items = self._load_index()
-        items.insert(0, entry)
-        self._save_index(items)
+        with self._lock:
+            items = self._load_index()
+            items.insert(0, entry)
+            self._save_index(items)
         return entry
 
     def delete_recording(self, rec_id: str) -> bool:
-        items = self._load_index()
-        remaining = []
-        removed = None
-        for item in items:
-            if item.get("id") == rec_id:
-                removed = item
-            else:
-                remaining.append(item)
-        if not removed:
-            return False
-        p = Path(removed.get("stored_path", ""))
-        if p.is_file():
-            try:
-                p.unlink()
-            except OSError:
-                pass
-        self._save_index(remaining)
-        return True
+        with self._lock:
+            items = self._load_index()
+            remaining = []
+            removed = None
+            for item in items:
+                if item.get("id") == rec_id:
+                    removed = item
+                else:
+                    remaining.append(item)
+            if not removed:
+                return False
+            p = Path(removed.get("stored_path", ""))
+            if p.is_file():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+            self._save_index(remaining)
+            return True
 
 
 def decode_base64_audio(b64_text: str) -> bytes:

@@ -83,6 +83,20 @@ class PresetStore:
             row = conn.execute("SELECT COUNT(*) AS total FROM presets").fetchone()
             return int(row["total"]) if row else 0
 
+    def count_presets(self, query: str = "", tone_type: str = "") -> int:
+        sql = "SELECT COUNT(*) AS total FROM presets WHERE 1=1"
+        params: List[Any] = []
+        if query.strip():
+            like = f"%{query.strip().lower()}%"
+            sql += " AND (LOWER(song_name) LIKE ? OR LOWER(artist) LIKE ? OR LOWER(section) LIKE ? OR LOWER(notes) LIKE ?)"
+            params.extend([like, like, like, like])
+        if tone_type.strip() and tone_type.strip().lower() != "all":
+            sql += " AND LOWER(tone_type) = ?"
+            params.append(tone_type.strip().lower())
+        with self._connect() as conn:
+            row = conn.execute(sql, params).fetchone()
+            return int(row["total"]) if row else 0
+
     def list_presets(
         self, query: str = "", tone_type: str = "", limit: Optional[int] = None, offset: int = 0
     ) -> List[Dict[str, Any]]:

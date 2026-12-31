@@ -221,7 +221,7 @@ class TestHttpApiIntegration(unittest.TestCase):
                 # GET static index.html
                 with urllib.request.urlopen(f"{base}/", timeout=3) as resp:
                     html = resp.read().decode("utf-8")
-                self.assertIn("CUBEBABY STUDIO", html)
+                self.assertIn("CubeBaby Studio", html)
 
                 # POST /api/engineer/generate
                 req = urllib.request.Request(
@@ -482,6 +482,96 @@ class TestStudioV12Features(unittest.TestCase):
             cfg = ol.save_config(author="Lucas", github_token="ghp_testtoken123456")
             self.assertTrue(cfg["configured"])
             self.assertEqual(cfg["author"], "Lucas")
+
+
+class TestSecurityAndOptimizations(unittest.TestCase):
+    def test_ssrf_and_file_scheme_blocked(self) -> None:
+        from cubebaby_studio.storage.security_utils import (
+            protect_secret,
+            sanitize_content_disposition_filename,
+            unprotect_secret,
+            validate_outbound_url,
+        )
+
+        for bad in (
+            "file:///etc/passwd",
+            "http://127.0.0.1:8765/api/presets",
+            "https://127.0.0.1/secret",
+            "https://169.254.169.254/latest/meta-data/",
+            "http://192.168.1.1/admin",
+            "http://example.com/preset.json",
+        ):
+            with self.assertRaises(ValueError, msg=f"Deveria bloquear {bad}"):
+                validate_outbound_url(bad, allow_localhost=False)
+
+        # Localhost permitido apenas quando allow_localhost=True (ex.: Ollama)
+        self.assertEqual(validate_outbound_url("http://127.0.0.1:11434/v1", allow_localhost=True), "http://127.0.0.1:11434/v1")
+        with self.assertRaises(ValueError):
+            validate_outbound_url("file:///C:/Windows/win.ini", allow_localhost=True)
+
+        # DPAPI / segredo roundtrip
+        secret = "sk-test-secret-123456"
+        protected = protect_secret(secret)
+        self.assertEqual(unprotect_secret(protected), secret)
+
+        # Sanitização de Content-Disposition
+        clean = sanitize_content_disposition_filename('evil"\r\nX-Injected: 1.wav')
+        self.assertNotIn('"', clean)
+        self.assertNotIn("\r", clean)
+        self.assertNotIn("\n", clean)
+
+    def test_origin_null_rejected_pagination_total_and_etag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            server = create_server(host="127.0.0.1", port=0, db_path=Path(tmp) / "sec.db", ai_config_path=Path(tmp) / "ai.json")
+            port = server.server_address[1]
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{port}"
+            try:
+                # Origin: null deve ser bloqueado em POST
+                req = urllib.request.Request(
+                    f"{base}/api/engineer/generate",
+                    data=json.dumps({"query": "Clean", "mode": "offline"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Origin": "null"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req, timeout=3)
+                self.assertEqual(ctx.exception.code, 403)
+
+                # Paginação deve retornar total real maior que limit
+                with urllib.request.urlopen(f"{base}/api/presets?limit=2&offset=0", timeout=3) as resp:
+                    page = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(len(page["presets"]), 2)
+                self.assertGreaterEqual(page["total"], 7)
+
+                # ETag + 304 Not Modified em arquivo estático
+                with urllib.request.urlopen(f"{base}/index.html", timeout=3) as resp:
+                    etag = resp.headers.get("ETag")
+                self.assertTrue(etag)
+                req304 = urllib.request.Request(f"{base}/index.html", headers={"If-None-Match": etag})
+                with self.assertRaises(urllib.error.HTTPError) as ctx304:
+                    urllib.request.urlopen(req304, timeout=3)
+                self.assertEqual(ctx304.exception.code, 304)
+
+                # Quick USB detect (sem PowerShell)
+                with urllib.request.urlopen(f"{base}/api/hardware/detect?quick=1", timeout=3) as resp:
+                    det = json.loads(resp.read().decode("utf-8"))
+                self.assertIn("status", det)
+
+                # AI config rejeita file://
+                bad_ai = urllib.request.Request(
+                    f"{base}/api/ai/config",
+                    data=json.dumps({"provider": "gemini", "base_url": "file:///C:/Windows/win.ini"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_ai:
+                    urllib.request.urlopen(bad_ai, timeout=3)
+                self.assertEqual(ctx_ai.exception.code, 400)
+            finally:
+                server.shutdown()
+                server.server_close()
 
 if __name__ == "__main__":
     unittest.main()

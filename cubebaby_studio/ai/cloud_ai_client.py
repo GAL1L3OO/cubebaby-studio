@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -31,6 +32,13 @@ from cubebaby_studio.hardware import (
     PREAMP_MODELS,
     SIGNAL_CHAIN_ORDER,
     UNSUPPORTED_HARDWARE_FEATURES,
+)
+from cubebaby_studio.storage.security_utils import (
+    atomic_write_text,
+    protect_secret,
+    read_limited_response,
+    unprotect_secret,
+    validate_outbound_url,
 )
 
 PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
@@ -140,6 +148,7 @@ class CloudAIClient:
         default_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent.parent
         self.config_path = config_path or (default_root / "data" / "ai_config.json")
         self.timeout_sec = timeout_sec
+        self._lock = threading.Lock()
         self._config = self._load_config()
 
     def _load_config(self) -> Dict[str, str]:
@@ -154,9 +163,11 @@ class CloudAIClient:
             try:
                 saved = json.loads(self.config_path.read_text(encoding="utf-8"))
                 if isinstance(saved, dict):
-                    for k in ("provider", "model", "base_url", "api_key"):
+                    for k in ("provider", "model", "base_url"):
                         if saved.get(k) is not None:
                             cfg[k] = str(saved[k]).strip()
+                    if saved.get("api_key") is not None:
+                        cfg["api_key"] = unprotect_secret(str(saved["api_key"]))
             except Exception:
                 pass
         if cfg["provider"] not in PROVIDER_PRESETS:
@@ -197,15 +208,20 @@ class CloudAIClient:
         if prov not in PROVIDER_PRESETS:
             raise ValueError(f"Provedor inválido: {prov}. Use: {', '.join(PROVIDER_PRESETS.keys())}")
         preset = PROVIDER_PRESETS[prov]
-        new_cfg = {
-            "provider": prov,
-            "model": (model or "").strip() or preset["default_model"],
-            "base_url": (base_url or "").strip().rstrip("/") or preset["base_url"],
-            "api_key": self._config.get("api_key", "") if api_key is None else api_key.strip(),
-        }
-        self._config = new_cfg
-        self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        self.config_path.write_text(json.dumps(new_cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        resolved_base = (base_url or "").strip().rstrip("/") or preset["base_url"]
+        validate_outbound_url(resolved_base, allow_localhost=(prov == "openrouter"))
+        with self._lock:
+            plain_key = self._config.get("api_key", "") if api_key is None else api_key.strip()
+            new_cfg = {
+                "provider": prov,
+                "model": (model or "").strip() or preset["default_model"],
+                "base_url": resolved_base,
+                "api_key": plain_key,
+            }
+            disk_cfg = dict(new_cfg)
+            disk_cfg["api_key"] = protect_secret(plain_key)
+            self._config = new_cfg
+            atomic_write_text(self.config_path, json.dumps(disk_cfg, ensure_ascii=False, indent=2), private=True)
         return self.get_public_config()
 
     @staticmethod
@@ -223,7 +239,8 @@ class CloudAIClient:
         return parsed
 
     def _call_gemini(self, system_prompt: str, user_prompt: str, api_key: str, model: str, base_url: str) -> str:
-        url = f"{base_url.rstrip('/')}/models/{urllib.parse.quote(model)}:generateContent?key={urllib.parse.quote(api_key)}"
+        safe_base = validate_outbound_url(base_url.rstrip("/"), allow_localhost=False)
+        url = f"{safe_base}/models/{urllib.parse.quote(model)}:generateContent"
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -235,12 +252,15 @@ class CloudAIClient:
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
             method="POST",
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+                data = json.loads(read_limited_response(resp).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")[:300]
             raise ConnectionError(f"Erro HTTP {exc.code} na API Gemini: {detail}") from exc
@@ -254,7 +274,7 @@ class CloudAIClient:
         return "".join(str(p.get("text") or "") for p in parts)
 
     def _call_openai_compatible(self, system_prompt: str, user_prompt: str, api_key: str, model: str, base_url: str) -> str:
-        clean_base = base_url.rstrip("/")
+        clean_base = validate_outbound_url(base_url.rstrip("/"), allow_localhost=(self._config.get("provider") == "openrouter"))
         url = clean_base if clean_base.endswith("/openai") else f"{clean_base}/chat/completions"
         payload = {
             "model": model,
@@ -279,7 +299,7 @@ class CloudAIClient:
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+                data = json.loads(read_limited_response(resp).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")[:300]
             raise ConnectionError(f"Erro HTTP {exc.code} na API ({model}): {detail}") from exc

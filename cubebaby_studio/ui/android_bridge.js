@@ -136,6 +136,10 @@
         const r = JSON.parse(native.sendLiveParamJson(body.slot || "A", body.knob || "", String(body.value ?? "")));
         return jsonResp(r, r.ok ? 200 : 400);
       }
+      if (path === "/api/hardware/midi/live-patch") {
+        const r = JSON.parse(native.applyPatchLiveJson(body.slot || "A", JSON.stringify(body.patch || {})));
+        return jsonResp(r, r.ok ? 200 : 400);
+      }
 
       // 2. Pedalboard Catalog & Compiler
       if (path === "/api/pedalboard/blocks") {

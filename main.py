@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -64,7 +65,8 @@ def _open_desktop_surface(url: str, no_browser: bool = False) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="CubeBaby Studio — Simulador e Engenheiro de Timbres")
     parser.add_argument("--host", default=None, help="Endereço de escuta (padrão: 127.0.0.1; use --lan para liberar o celular)")
-    parser.add_argument("--lan", action="store_true", help="Libera acesso pela rede Wi-Fi (0.0.0.0) para usar no celular")
+    parser.add_argument("--lan", action="store_true", help="Libera acesso pela rede Wi-Fi (0.0.0.0) com proteção por PIN")
+    parser.add_argument("--lan-pin", default=None, help="Define manualmente o PIN de acesso Wi-Fi (padrão: 6 dígitos aleatórios)")
     parser.add_argument("--local-only", action="store_true", help="(Compatibilidade) Força 127.0.0.1")
     parser.add_argument("--port", type=int, default=8765, help="Porta HTTP local (padrão: 8765)")
     parser.add_argument("--no-browser", action="store_true", help="Apenas inicia o servidor local sem abrir janela")
@@ -76,7 +78,12 @@ def main() -> int:
         listen_host = args.host
     else:
         listen_host = "0.0.0.0" if args.lan else "127.0.0.1"
-    server = create_server(host=listen_host, port=args.port)
+
+    lan_pin = None
+    if listen_host not in ("127.0.0.1", "localhost", "::1"):
+        lan_pin = (args.lan_pin or "").strip() or f"{secrets.randbelow(1_000_000):06d}"
+
+    server = create_server(host=listen_host, port=args.port, lan_pin=lan_pin)
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}"
 
@@ -95,7 +102,8 @@ def main() -> int:
     print(f"  PC (Local):      {url}")
     if lan_ip:
         print(f"  Celular (Wi-Fi): http://{lan_ip}:{actual_port}")
-        print("  ATENÇÃO: qualquer dispositivo nesta rede pode acessar o app.")
+        if lan_pin:
+            print(f"  PIN de Acesso:   {lan_pin}  (necessário apenas em dispositivos da rede Wi-Fi)")
     else:
         print("  Celular: inicie com --lan para liberar o acesso pela rede Wi-Fi")
     print("  Hardware alvo:   Cuvave / M-VAVE Cube Baby (Guitarra)")

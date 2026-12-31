@@ -2,15 +2,21 @@
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
     steps:
       - uses: actions/checkout@v4
 
@@ -18,28 +24,55 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: "8.7"
 
-      - name: Build Debug APK
+      - name: Decode Release Keystore (when configured)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android-app/app/release.keystore
+
+      - name: Build Release APK (signed)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: android-app
+        env:
+          ANDROID_KEYSTORE_PATH: release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Build Debug APK (CI artifact only)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
         working-directory: android-app
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload APK Artifact
+      - name: Upload Release APK Artifact
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: CubeBabyStudio-Android-APK
+          name: CubeBabyStudio-Android-Release-APK
+          path: android-app/app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload Debug APK Artifact
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: CubeBabyStudio-Android-Debug-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach APK to Release v2.0.0
+      - name: Attach Signed Release APK to tagged GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
         run: |
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk CubeBabyStudio-Android-v2.0.0.apk
-          gh release view v2.0.0 >/dev/null 2>&1 || gh release create v2.0.0 --title "CubeBaby Studio v2.0.0" --notes-file docs/RELEASE_NOTES_v2.0.0.md || true
-          gh release upload v2.0.0 CubeBabyStudio-Android-v2.0.0.apk --clobber
+          cp android-app/app/build/outputs/apk/release/app-release.apk "CubeBabyStudio-Android-${TAG_NAME}.apk"
+          gh release view "${TAG_NAME}" >/dev/null 2>&1 || gh release create "${TAG_NAME}" --title "CubeBaby Studio ${TAG_NAME}" --generate-notes
+          gh release upload "${TAG_NAME}" "CubeBabyStudio-Android-${TAG_NAME}.apk" --clobber
 

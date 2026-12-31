@@ -90,6 +90,89 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function safeExternalUrl(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    if (u.protocol === "https:" || u.protocol === "http:") return u.href;
+  } catch (_) {}
+  return "";
+}
+
+function isOfflineMode() {
+  return localStorage.getItem("cubebaby_offline_mode") === "1";
+}
+window.isOfflineMode = isOfflineMode;
+
+function applyOfflineModeUI() {
+  const off = isOfflineMode();
+  const btn = document.getElementById("btn-offline-toggle");
+  const lbl = document.getElementById("offline-pill-label");
+  if (lbl) lbl.textContent = off ? "100% Offline" : "Rede: Online";
+  if (btn) btn.classList.toggle("active", off);
+}
+
+function showConfirmDialog(message, title = "Confirmar ação") {
+  const modal = document.getElementById("confirm-modal");
+  const msgEl = document.getElementById("confirm-modal-message");
+  const titleEl = document.getElementById("confirm-modal-title");
+  const okBtn = document.getElementById("btn-confirm-ok");
+  const cancelBtn = document.getElementById("btn-confirm-cancel");
+  const closeBtn = document.getElementById("btn-close-confirm-modal");
+  if (!modal || !msgEl || !okBtn || !cancelBtn) {
+    return Promise.resolve(window.confirm(message));
+  }
+  titleEl.textContent = title;
+  msgEl.textContent = message;
+  modal.classList.remove("hidden");
+  okBtn.focus();
+  return new Promise((resolve) => {
+    const cleanup = (answer) => {
+      modal.classList.add("hidden");
+      okBtn.removeEventListener("click", onOk);
+      cancelBtn.removeEventListener("click", onCancel);
+      closeBtn?.removeEventListener("click", onCancel);
+      resolve(answer);
+    };
+    const onOk = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    okBtn.addEventListener("click", onOk);
+    cancelBtn.addEventListener("click", onCancel);
+    closeBtn?.addEventListener("click", onCancel);
+  });
+}
+
+// Intercepta respostas 401 com pin_required (modo --lan no Wi-Fi) para exibir o modal de PIN
+(function installLanPinInterceptor() {
+  if (window.AndroidCubeBaby) return;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    const res = await origFetch(input, init);
+    if (res.status === 401) {
+      try {
+        const clone = res.clone();
+        const data = await clone.json();
+        if (data && data.pin_required) {
+          const modal = document.getElementById("lan-pin-modal");
+          if (modal && modal.classList.contains("hidden")) {
+            modal.classList.remove("hidden");
+            document.getElementById("lan-pin-input")?.focus();
+          }
+        }
+      } catch (_) {}
+    }
+    return res;
+  };
+})();
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    ["preset-modal", "community-modal", "ai-modal", "confirm-modal"].forEach((id) => {
+      const m = document.getElementById(id);
+      if (m && !m.classList.contains("hidden")) m.classList.add("hidden");
+    });
+  }
+});
+
 function showToast(message) {
   const el = document.getElementById("toast");
   el.textContent = message;
@@ -191,12 +274,14 @@ function setKnobValue(key, rawVal) {
   if (state.patch[key] === clamped) return;
   recordHistory();
   state.patch[key] = clamped;
-  syncUIWithPatch();
+  renderKnobs(key);
+  syncUIWithPatch(true);
   pushLiveParamIfEnabled(key, clamped);
 }
 
-function renderKnobs() {
-  document.querySelectorAll(".knob-unit").forEach((container) => {
+function renderKnobs(onlyKey = null) {
+  const selector = onlyKey ? `.knob-unit[data-knob="${onlyKey}"]` : ".knob-unit";
+  document.querySelectorAll(selector).forEach((container) => {
     const key = container.dataset.knob;
     const meta = KNOB_META[key];
     const val = state.patch[key];
@@ -206,7 +291,13 @@ function renderKnobs() {
     container.classList.toggle("is-lit", lit);
     const existingWrap = container.querySelector(".knob-dial-wrap");
     if (existingWrap) {
-      existingWrap.innerHTML = buildKnobSVG(angle, lit, ratio);
+      const prevVal = existingWrap.getAttribute("aria-valuenow");
+      const prevLit = existingWrap.dataset.lit;
+      if (prevVal !== String(val) || prevLit !== String(lit)) {
+        existingWrap.innerHTML = buildKnobSVG(angle, lit, ratio);
+        existingWrap.setAttribute("aria-valuenow", String(val));
+        existingWrap.dataset.lit = String(lit);
+      }
       const ro = container.querySelector(".knob-readout");
       if (ro) ro.textContent = knobReadoutText(key, val);
       const inp = container.querySelector("[data-knob-input]");
@@ -338,8 +429,8 @@ function refreshLivePhysicalInstructions() {
   }, 150);
 }
 
-function syncUIWithPatch() {
-  renderKnobs();
+function syncUIWithPatch(skipKnobs = false) {
+  if (!skipKnobs) renderKnobs();
   renderSignalChain();
 
   document.getElementById("select-preamp").value = String(state.patch.type_slot);
@@ -518,8 +609,10 @@ async function autoConnectCubeBabyDirect() {
 }
 
 async function checkCubeBabyUsb(manual = false) {
+  if (!manual && document.hidden) return;
   try {
-    const res = await fetch("/api/hardware/detect");
+    const url = manual ? "/api/hardware/detect" : "/api/hardware/detect?quick=1";
+    const res = await fetch(url);
     if (!res.ok) return;
     const data = await res.json();
     renderUsbDetection(data);
@@ -1548,7 +1641,10 @@ function renderPresetsGrid() {
           await loadCommunityConfig();
           const box = document.getElementById("community-share-output");
           box.classList.remove("hidden");
-          box.innerHTML = `<strong>Publicado na Biblioteca Online!</strong> Link: <a href="${escapeHtml(data.published.html_url)}" target="_blank" style="color:var(--accent-cyan)">${escapeHtml(data.published.html_url)}</a>`;
+          const safeUrl = safeExternalUrl(data.published.html_url);
+          box.innerHTML = safeUrl
+            ? `<strong>Publicado na Biblioteca Online!</strong> Link: <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan)">${escapeHtml(safeUrl)}</a>`
+            : `<strong>Publicado na Biblioteca Online!</strong>`;
           showToast("Preset postado online com sucesso!");
         } else {
           showToast(`Aviso: ${data.error || "Configure seu GitHub Token ou use Código CB1."}`);
@@ -1556,7 +1652,8 @@ function renderPresetsGrid() {
       } else if (act === "export") {
         downloadJson(`/api/presets/export?id=${encodeURIComponent(id)}`, `${preset.song_name.toLowerCase().replace(/\s+/g, "_")}.json`);
       } else if (act === "delete") {
-        if (!confirm(`Excluir o preset "${preset.song_name}"? Esta ação não pode ser desfeita.`)) return;
+        const confirmed = await showConfirmDialog(`Excluir o preset "${preset.song_name}"? Esta ação não pode ser desfeita.`, "Excluir Preset");
+        if (!confirmed) return;
         await fetch(`/api/presets/${id}`, { method: "DELETE" });
         await loadPresets();
         showToast("Preset removido.");
@@ -1569,11 +1666,12 @@ async function downloadJson(url, filename) {
   const res = await fetch(url);
   const data = await res.json();
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const objUrl = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = objUrl;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
 }
 
 /* ==================== MODAL ==================== */
@@ -1636,6 +1734,7 @@ function switchTab(tabName, subTarget = null) {
   document.querySelectorAll(".tab-btn").forEach((b) => {
     const match = b.dataset.tab === tabName && (!b.dataset.sub || !subTarget || b.dataset.sub === subTarget);
     b.classList.toggle("active", match);
+    if (b.getAttribute("role") === "tab") b.setAttribute("aria-selected", match ? "true" : "false");
   });
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
   const activeBtn = document.querySelector(`.tab-btn.active`);
@@ -3314,7 +3413,6 @@ async function startUsbRecording() {
     });
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const src = ctx.createMediaStreamSource(stream);
-    const proc = ctx.createScriptProcessor(4096, 1, 1);
     const silent = ctx.createGain(); silent.gain.value = 0;
 
     recorderState.chunks = [];
@@ -3322,18 +3420,53 @@ async function startUsbRecording() {
     recorderState.sampleRate = ctx.sampleRate;
     recorderState.ctx = ctx;
     recorderState.stream = stream;
-    recorderState.node = proc;
     recorderState.recording = true;
     recorderState.startedAt = Date.now();
 
-    proc.onaudioprocess = (ev) => {
-      if (!recorderState.recording) return;
-      const input = ev.inputBuffer.getChannelData(0);
-      recorderState.chunks.push(new Float32Array(input));
-      recorderState.totalSamples += input.length;
-      drawRecorderWaveform(input);
-    };
+    let proc = null;
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+      try {
+        const workletCode = `
+          class CbRecorderProcessor extends AudioWorkletProcessor {
+            process(inputs) {
+              const ch = inputs[0] && inputs[0][0];
+              if (ch && ch.length) this.port.postMessage(new Float32Array(ch));
+              return true;
+            }
+          }
+          registerProcessor("cb-recorder-processor", CbRecorderProcessor);
+        `;
+        const blobUrl = URL.createObjectURL(new Blob([workletCode], { type: "application/javascript" }));
+        try {
+          await ctx.audioWorklet.addModule(blobUrl);
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+        proc = new AudioWorkletNode(ctx, "cb-recorder-processor");
+        proc.port.onmessage = (ev) => {
+          if (!recorderState.recording || !ev.data) return;
+          const chunk = ev.data;
+          recorderState.chunks.push(chunk);
+          recorderState.totalSamples += chunk.length;
+          drawRecorderWaveform(chunk);
+        };
+      } catch (_) {
+        proc = null;
+      }
+    }
 
+    if (!proc) {
+      proc = ctx.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = (ev) => {
+        if (!recorderState.recording) return;
+        const input = ev.inputBuffer.getChannelData(0);
+        recorderState.chunks.push(new Float32Array(input));
+        recorderState.totalSamples += input.length;
+        drawRecorderWaveform(input);
+      };
+    }
+
+    recorderState.node = proc;
     src.connect(proc);
     proc.connect(silent);
     silent.connect(ctx.destination);
@@ -3503,9 +3636,10 @@ async function loadCommunityConfig() {
       <thead><tr><th>Preset Online</th><th>Autor</th><th>Link Gist / Ação</th></tr></thead>
       <tbody>
         ${feed
-          .map(
-            (f) => `<tr><td><strong>${escapeHtml(f.song_name)}</strong> (${escapeHtml(f.artist)})</td><td>${escapeHtml(f.author)}</td><td>${f.html_url ? `<a href="${escapeHtml(f.html_url)}" target="_blank" style="color:var(--accent-cyan)">Abrir Gist</a>` : ""} <button class="btn btn-ghost btn-sm" data-load-code="${escapeHtml(f.share_code || "")}">Carregar</button></td></tr>`
-          )
+          .map((f) => {
+            const safeUrl = safeExternalUrl(f.html_url);
+            return `<tr><td><strong>${escapeHtml(f.song_name)}</strong> (${escapeHtml(f.artist)})</td><td>${escapeHtml(f.author)}</td><td>${safeUrl ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan)">Abrir Gist</a>` : ""} <button class="btn btn-ghost btn-sm" data-load-code="${escapeHtml(f.share_code || "")}">Carregar</button></td></tr>`;
+          })
           .join("")}
       </tbody>
     </table>
@@ -3971,10 +4105,122 @@ function bindEvents() {
   document.getElementById("btn-close-modal").addEventListener("click", closePresetModal);
   document.getElementById("btn-cancel-modal").addEventListener("click", closePresetModal);
   document.getElementById("preset-modal-form").addEventListener("submit", handlePresetModalSubmit);
+
+  // Modo 100% Offline
+  document.getElementById("btn-offline-toggle")?.addEventListener("click", () => {
+    const next = !isOfflineMode();
+    localStorage.setItem("cubebaby_offline_mode", next ? "1" : "0");
+    applyOfflineModeUI();
+    showToast(next ? "Modo 100% Offline ativado (nenhuma chamada externa será feita)." : "Modo Online reativado.");
+  });
+
+  // Modal Configurar IA Online
+  const aiModal = document.getElementById("ai-modal");
+  const aiProvSel = document.getElementById("ai-provider-select");
+  const aiModelInp = document.getElementById("ai-model-input");
+  const aiKeyInp = document.getElementById("ai-key-input");
+  const aiKeyHint = document.getElementById("ai-key-hint");
+  const aiBaseInp = document.getElementById("ai-baseurl-input");
+  const aiNotice = document.getElementById("ai-privacy-notice");
+  const aiTestOut = document.getElementById("ai-test-result");
+  let cachedAiProviders = null;
+
+  const updateAiPrivacyNotice = () => {
+    if (!aiNotice || !aiProvSel) return;
+    aiNotice.classList.toggle("hidden", aiProvSel.value !== "free_ai");
+  };
+
+  async function openAiModal() {
+    if (!aiModal) return;
+    aiModal.classList.remove("hidden");
+    if (aiTestOut) aiTestOut.textContent = "";
+    try {
+      const res = await fetch("/api/ai/config");
+      if (res.ok) {
+        const cfg = await res.json();
+        cachedAiProviders = cfg.providers || null;
+        if (aiProvSel && cfg.provider) aiProvSel.value = cfg.provider;
+        if (aiModelInp) aiModelInp.value = cfg.model || "";
+        if (aiBaseInp) aiBaseInp.value = cfg.base_url || "";
+        if (aiKeyInp) aiKeyInp.value = "";
+        if (aiKeyHint) aiKeyHint.textContent = cfg.api_key_masked ? `(atual: ${cfg.api_key_masked})` : "(nenhuma salva)";
+        updateAiPrivacyNotice();
+      }
+    } catch (_) {}
+  }
+
+  aiProvSel?.addEventListener("change", () => {
+    updateAiPrivacyNotice();
+    const p = cachedAiProviders?.[aiProvSel.value];
+    if (p) {
+      if (aiModelInp) aiModelInp.value = p.default_model || "";
+      if (aiBaseInp) aiBaseInp.value = p.base_url || "";
+    }
+  });
+  document.getElementById("btn-ai-config-open")?.addEventListener("click", openAiModal);
+  document.getElementById("btn-close-ai-modal")?.addEventListener("click", () => aiModal?.classList.add("hidden"));
+  document.getElementById("btn-cancel-ai-modal")?.addEventListener("click", () => aiModal?.classList.add("hidden"));
+
+  document.getElementById("ai-modal-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      provider: aiProvSel?.value || "free_ai",
+      model: aiModelInp?.value.trim() || undefined,
+      base_url: aiBaseInp?.value.trim() || undefined,
+    };
+    const k = aiKeyInp?.value.trim();
+    if (k) payload.api_key = k;
+    const res = await fetch("/api/ai/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      aiModal?.classList.add("hidden");
+      showToast(`IA configurada: ${data.provider_label || data.provider}`);
+    } else {
+      if (aiTestOut) aiTestOut.textContent = `Erro: ${data.error || "Falha ao salvar."}`;
+    }
+  });
+
+  document.getElementById("btn-test-ai")?.addEventListener("click", async () => {
+    if (isOfflineMode()) {
+      if (aiTestOut) aiTestOut.textContent = "Desative o Modo 100% Offline para testar a IA Online.";
+      return;
+    }
+    if (aiTestOut) aiTestOut.textContent = "Testando conexão...";
+    const res = await fetch("/api/ai/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const data = await res.json();
+    if (aiTestOut) {
+      aiTestOut.textContent = data.ok ? `OK (${data.model}, ${data.latency_ms} ms)` : `Falha: ${data.error || "Verifique chave/rede."}`;
+    }
+  });
+
+  // Modal de PIN para acesso Wi-Fi (--lan)
+  document.getElementById("lan-pin-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pin = document.getElementById("lan-pin-input")?.value.trim() || "";
+    const errEl = document.getElementById("lan-pin-error");
+    const res = await fetch("/api/auth/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+    if (res.ok) {
+      document.getElementById("lan-pin-modal")?.classList.add("hidden");
+      if (errEl) errEl.textContent = "";
+      showToast("Acesso Wi-Fi liberado!");
+      window.location.reload();
+    } else {
+      if (errEl) errEl.textContent = "PIN incorreto. Confira o terminal do PC.";
+    }
+  });
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
   applyTheme(localStorage.getItem("cubebaby_theme") || "dark");
+  applyOfflineModeUI();
   bindEvents();
   initV18Features();
   initTu3LedBar();
@@ -4209,30 +4455,40 @@ function clearLooper() {
   showToast("Loop limpo.");
 }
 
-/* --- Metrônomo Sincronizado --- */
-const metro = { running: false, timer: null, ctx: null, beat: 0, bpm: 120 };
+/* --- Metrônomo Sincronizado (Web Audio Lookahead Clock — zero jitter) --- */
+const metro = { running: false, timer: null, ctx: null, beat: 0, bpm: 120, nextNoteTime: 0 };
 
-function playMetroClick() {
-  if (!metro.ctx) metro.ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (metro.ctx.state === "suspended") metro.ctx.resume();
-  const now = metro.ctx.currentTime;
+function scheduleMetroClick(time, beatIdx) {
+  if (!metro.ctx) return;
   const osc = metro.ctx.createOscillator();
   const g = metro.ctx.createGain();
-  const isAccent = metro.beat % 4 === 0;
-  osc.frequency.setValueAtTime(isAccent ? 1150 : 780, now);
+  const isAccent = beatIdx % 4 === 0;
+  osc.frequency.setValueAtTime(isAccent ? 1150 : 780, time);
   const vol = (Number(document.getElementById("metro-vol")?.value || 65) / 100) * (isAccent ? 0.5 : 0.3);
-  g.gain.setValueAtTime(Math.max(0.001, vol), now);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+  g.gain.setValueAtTime(Math.max(0.001, vol), time);
+  g.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
   osc.connect(g);
   g.connect(metro.ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.06);
-  const led = document.getElementById("metro-beat-led");
-  if (led) {
+  osc.start(time);
+  osc.stop(time + 0.06);
+
+  const delayMs = Math.max(0, (time - metro.ctx.currentTime) * 1000);
+  setTimeout(() => {
+    const led = document.getElementById("metro-beat-led");
+    if (!led || !metro.running) return;
     led.style.background = isAccent ? "#ef4444" : "#22d3ee";
     setTimeout(() => { led.style.background = ""; }, 90);
+  }, delayMs);
+}
+
+function metroSchedulerTick() {
+  if (!metro.running || !metro.ctx) return;
+  const lookaheadSec = 0.1;
+  while (metro.nextNoteTime < metro.ctx.currentTime + lookaheadSec) {
+    scheduleMetroClick(metro.nextNoteTime, metro.beat);
+    metro.nextNoteTime += 60.0 / metro.bpm;
+    metro.beat++;
   }
-  metro.beat++;
 }
 
 function setMetroBpm(bpm) {
@@ -4245,10 +4501,6 @@ function setMetroBpm(bpm) {
   if (valEl) valEl.textContent = String(metro.bpm);
   if (badgeEl) badgeEl.textContent = `${metro.bpm} BPM`;
   if (stageBpm) stageBpm.textContent = `${metro.bpm} BPM`;
-  if (metro.running) {
-    clearInterval(metro.timer);
-    metro.timer = setInterval(playMetroClick, (60 / metro.bpm) * 1000);
-  }
 }
 
 function toggleMetronome() {
@@ -4256,13 +4508,17 @@ function toggleMetronome() {
   if (metro.running) {
     metro.running = false;
     clearInterval(metro.timer);
+    metro.timer = null;
     if (btn) btn.textContent = "Ligar Metrônomo (M)";
     return;
   }
+  if (!metro.ctx) metro.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (metro.ctx.state === "suspended") metro.ctx.resume();
   metro.running = true;
   metro.beat = 0;
-  playMetroClick();
-  metro.timer = setInterval(playMetroClick, (60 / metro.bpm) * 1000);
+  metro.nextNoteTime = metro.ctx.currentTime + 0.02;
+  metroSchedulerTick();
+  metro.timer = setInterval(metroSchedulerTick, 25);
   if (btn) btn.textContent = "Desligar Metrônomo (M)";
 }
 

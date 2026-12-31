@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import re
+import threading
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -13,6 +14,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from cubebaby_studio.hardware import CubeBabyPatch
+from cubebaby_studio.storage.security_utils import (
+    atomic_write_text,
+    protect_secret,
+    read_limited_response,
+    unprotect_secret,
+    validate_outbound_url,
+)
 
 SHARE_PREFIX = "CB1:"
 
@@ -91,6 +99,7 @@ class OnlineLibraryClient:
         self.feed_path = self.data_dir / "community_feed.json"
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.timeout_sec = timeout_sec
+        self._lock = threading.Lock()
 
     def _load_config(self) -> Dict[str, str]:
         cfg = {"github_token": "", "author": "Guitarrista CubeBaby"}
@@ -98,7 +107,7 @@ class OnlineLibraryClient:
             try:
                 saved = json.loads(self.config_path.read_text(encoding="utf-8"))
                 if isinstance(saved, dict):
-                    cfg["github_token"] = str(saved.get("github_token") or "").strip()
+                    cfg["github_token"] = unprotect_secret(str(saved.get("github_token") or ""))
                     cfg["author"] = str(saved.get("author") or "Guitarrista CubeBaby").strip()
             except Exception:
                 pass
@@ -115,11 +124,16 @@ class OnlineLibraryClient:
         }
 
     def save_config(self, author: str, github_token: Optional[str] = None) -> Dict[str, Any]:
-        cfg = self._load_config()
-        cfg["author"] = (author or "").strip() or "Guitarrista CubeBaby"
-        if github_token is not None:
-            cfg["github_token"] = github_token.strip()
-        self.config_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        with self._lock:
+            cfg = self._load_config()
+            cfg["author"] = (author or "").strip() or "Guitarrista CubeBaby"
+            if github_token is not None:
+                cfg["github_token"] = github_token.strip()
+            disk_cfg = {
+                "author": cfg["author"],
+                "github_token": protect_secret(cfg["github_token"]),
+            }
+            atomic_write_text(self.config_path, json.dumps(disk_cfg, ensure_ascii=False, indent=2), private=True)
         return self.get_public_config()
 
     def list_feed(self) -> List[Dict[str, Any]]:
@@ -132,10 +146,11 @@ class OnlineLibraryClient:
             return []
 
     def _add_to_feed(self, entry: Dict[str, Any]) -> None:
-        feed = self.list_feed()
-        feed = [x for x in feed if x.get("gist_id") != entry.get("gist_id")]
-        feed.insert(0, entry)
-        self.feed_path.write_text(json.dumps(feed[:50], ensure_ascii=False, indent=2), encoding="utf-8")
+        with self._lock:
+            feed = self.list_feed()
+            feed = [x for x in feed if x.get("gist_id") != entry.get("gist_id")]
+            feed.insert(0, entry)
+            atomic_write_text(self.feed_path, json.dumps(feed[:50], ensure_ascii=False, indent=2))
 
     def publish_preset_to_gist(self, preset_data: Dict[str, Any]) -> Dict[str, Any]:
         """Publica um preset em um GitHub Gist público para compartilhar na Biblioteca Online."""
@@ -237,9 +252,10 @@ class OnlineLibraryClient:
             }
             self._add_to_feed(entry)
         elif text.startswith(("http://", "https://")):
-            req = urllib.request.Request(text, headers={"User-Agent": "CubeBabyStudio/1.0"})
+            safe_url = validate_outbound_url(text, allow_localhost=False)
+            req = urllib.request.Request(safe_url, headers={"User-Agent": "CubeBabyStudio/1.0"})
             with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
-                obj = json.loads(resp.read().decode("utf-8"))
+                obj = json.loads(read_limited_response(resp, max_bytes=2 * 1024 * 1024).decode("utf-8"))
         else:
             raise ValueError("Formato não reconhecido. Cole um código CB1:..., ID/URL do GitHub Gist ou URL JSON.")
 

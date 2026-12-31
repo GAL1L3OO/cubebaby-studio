@@ -6,6 +6,9 @@ banco SQLite de presets e integração com Agente de IA Online.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import hmac
 import io
 import json
 import mimetypes
@@ -13,6 +16,7 @@ import sys
 import urllib.parse
 import zipfile
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -38,6 +42,7 @@ from cubebaby_studio.hardware import (
     read_presets_from_hardware,
     run_readonly_midi_probe,
     send_live_param_to_hardware,
+    send_live_patch_to_hardware,
     write_full_bank_to_hardware,
     write_preset_to_hardware,
 )
@@ -51,6 +56,7 @@ from cubebaby_studio.storage import (
     decode_base64_wav,
     encode_share_code,
 )
+from cubebaby_studio.storage.security_utils import sanitize_content_disposition_filename
 
 
 MAX_BODY_BYTES = 25 * 1024 * 1024  # 25 MB (WAV/NAM em base64)
@@ -78,6 +84,7 @@ class CubeBabyAppServer(ThreadingHTTPServer):
         tone_engine: ToneEngine,
         ai_client: CloudAIClient,
         ui_dir: Path,
+        lan_pin: Optional[str] = None,
     ) -> None:
         self.store = store
         self.asset_store = asset_store
@@ -86,6 +93,7 @@ class CubeBabyAppServer(ThreadingHTTPServer):
         self.tone_engine = tone_engine
         self.ai_client = ai_client
         self.ui_dir = ui_dir
+        self.lan_pin = (lan_pin or "").strip() or None
         super().__init__(server_address, CubeBabyRequestHandler)
 
 
@@ -106,10 +114,43 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _is_local_client(self) -> bool:
+        ip = (self.client_address[0] if self.client_address else "") or ""
+        return ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+    def _check_lan_auth(self, path: str) -> bool:
+        """Quando iniciado com --lan, exige PIN para clientes remotos (não-localhost) nas rotas /api/*."""
+        pin = self.server.lan_pin
+        if not pin or self._is_local_client():
+            return True
+        if not path.startswith("/api/") or path in ("/api/health", "/api/auth/pin"):
+            return True
+        provided = (self.headers.get("X-CubeBaby-Pin") or "").strip()
+        if not provided:
+            cookie_hdr = self.headers.get("Cookie") or ""
+            if cookie_hdr:
+                c = SimpleCookie()
+                try:
+                    c.load(cookie_hdr)
+                    if "cb_pin" in c:
+                        provided = c["cb_pin"].value.strip()
+                except Exception:
+                    pass
+        if provided and hmac.compare_digest(provided, pin):
+            return True
+        self._send_json(
+            HTTPStatus.UNAUTHORIZED,
+            {"error": "PIN da rede local necessário.", "pin_required": True},
+        )
+        return False
+
     def _check_write_request(self) -> bool:
-        """Bloqueia CSRF (Origin de outro site), Content-Type incorreto e corpos gigantes."""
+        """Bloqueia CSRF (Origin de outro site ou null), Content-Type incorreto e corpos gigantes."""
         origin = self.headers.get("Origin")
-        if origin and origin != "null":
+        if origin is not None:
+            if origin.strip().lower() == "null":
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Origem nula não permitida."})
+                return False
             origin_host = urllib.parse.urlparse(origin).netloc.lower()
             if origin_host != (self.headers.get("Host") or "").lower():
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "Origem não permitida."})
@@ -150,21 +191,48 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
         if mime.startswith("text/") or mime in ("application/javascript", "application/json", "image/svg+xml"):
             mime += "; charset=utf-8"
         content = target.read_bytes()
+        etag = f'"{hashlib.sha256(content).hexdigest()[:16]}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(HTTPStatus.NOT_MODIFIED)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            return
+
+        compressible = mime.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))
+        accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
+        use_gzip = compressible and "gzip" in accept_enc and len(content) >= 1024
+        body = gzip.compress(content, compresslevel=6) if use_gzip else content
+
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", mime)
-        self.send_header("Content-Length", str(len(content)))
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("ETag", etag)
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
-        self.wfile.write(content)
+        self.wfile.write(body)
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
 
+        if not self._check_lan_auth(path):
+            return
+
         if path == "/api/health":
-            self._send_json(HTTPStatus.OK, {"status": "ok", "app": "CubeBaby Studio"})
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "status": "ok",
+                    "app": "CubeBaby Studio",
+                    "lan_pin_enabled": bool(self.server.lan_pin),
+                },
+            )
             return
 
         if path == "/api/hardware":
@@ -176,7 +244,8 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/hardware/detect":
-            self._send_json(HTTPStatus.OK, detect_cubebaby_usb())
+            quick = (qs.get("quick", ["0"])[0] or "0").lower() in ("1", "true", "yes")
+            self._send_json(HTTPStatus.OK, detect_cubebaby_usb(deep=not quick))
             return
 
         if path == "/api/hardware/midi/ports":
@@ -208,10 +277,12 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Arquivo WAV não encontrado."})
                 return
             wav_data = Path(match["stored_path"]).read_bytes()
+            safe_name = sanitize_content_disposition_filename(match.get("filename", "custom_ir.wav"), "custom_ir.wav")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "audio/wav")
-            self.send_header("Content-Disposition", f'attachment; filename="{match["filename"]}"')
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
             self.send_header("Content-Length", str(len(wav_data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(wav_data)
             return
@@ -227,10 +298,12 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Gravação não encontrada."})
                 return
             wav_data = Path(rec["stored_path"]).read_bytes()
+            safe_name = sanitize_content_disposition_filename(rec.get("filename", "recording.wav"), "recording.wav")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "audio/wav")
-            self.send_header("Content-Disposition", f'inline; filename="{rec["filename"]}"')
+            self.send_header("Content-Disposition", f'inline; filename="{safe_name}"')
             self.send_header("Content-Length", str(len(wav_data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(wav_data)
             return
@@ -256,7 +329,8 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             except ValueError:
                 limit, offset = None, 0
             items = self.server.store.list_presets(query=q, tone_type=tone_type, limit=limit, offset=offset)
-            self._send_json(HTTPStatus.OK, {"presets": items, "total": len(items)})
+            total = self.server.store.count_presets(query=q, tone_type=tone_type) if limit is not None else len(items)
+            self._send_json(HTTPStatus.OK, {"presets": items, "total": total})
             return
 
         if path == "/api/presets/export":
@@ -307,6 +381,28 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"JSON inválido: {exc}"})
             return
 
+        if path == "/api/auth/pin":
+            pin = self.server.lan_pin
+            if not pin:
+                self._send_json(HTTPStatus.OK, {"ok": True, "pin_required": False})
+                return
+            provided = str(body.get("pin") or "").strip()
+            if not provided or not hmac.compare_digest(provided, pin):
+                self._send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "PIN incorreto.", "pin_required": True})
+                return
+            raw = json.dumps({"ok": True}, ensure_ascii=False).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Set-Cookie", f"cb_pin={pin}; Path=/; HttpOnly; SameSite=Strict")
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+
+        if not self._check_lan_auth(path):
+            return
+
         if path == "/api/pedalboard/compile":
             res = compile_custom_pedalboard(body.get("selection", body), body.get("fine_tune"))
             self._send_json(HTTPStatus.OK, res)
@@ -329,26 +425,20 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/hardware/midi/live-patch":
-            # Envia o patch inteiro numa única requisição HTTP (antes eram 13 em sequência)
+            # Envia o patch inteiro numa única sessão WinMM MIDI (evita 13 open/close em sequência)
             slot = str(body.get("slot") or "A").upper()
             patch_data = body.get("patch") or {}
             in_id = body.get("in_port_id")
             out_id = body.get("out_port_id")
             in_port = int(in_id) if in_id not in (None, "") else None
             out_port = int(out_id) if out_id not in (None, "") else None
-            sent = []
-            for knob in LIVE_PATCH_KEYS:
-                if knob not in patch_data:
-                    continue
-                res = send_live_param_to_hardware(
-                    slot_letter=slot, knob_name=knob, ui_value=patch_data[knob],
-                    in_port_id=in_port, out_port_id=out_port,
-                )
-                if not res.get("ok"):
-                    self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "failed_knob": knob, "sent": sent, "error": res.get("error")})
-                    return
-                sent.append(knob)
-            self._send_json(HTTPStatus.OK, {"ok": True, "sent": sent})
+            res = send_live_patch_to_hardware(
+                slot_letter=slot,
+                patch_data=patch_data,
+                in_port_id=in_port,
+                out_port_id=out_port,
+            )
+            self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
             return
 
         if path == "/api/hardware/midi/write-bank":
@@ -641,8 +731,9 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Informe o nome da música, artista ou estilo desejado."})
                 return
             guitar_context = body.get("guitar_context")
-            mode = str(body.get("mode") or "auto")
-            include_community = body.get("include_community", True)
+            offline_only = bool(body.get("offline_only", False))
+            mode = "offline" if offline_only else str(body.get("mode") or "auto")
+            include_community = False if offline_only else bool(body.get("include_community", True))
             try:
                 result = self.server.ai_client.generate_with_fallback(
                     user_query=query,
@@ -703,7 +794,7 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
-        if not self._check_write_request():
+        if not self._check_write_request() or not self._check_lan_auth(path):
             return
 
         try:
@@ -726,7 +817,7 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
-        if not self._check_write_request():
+        if not self._check_write_request() or not self._check_lan_auth(path):
             return
 
         if path.startswith("/api/recordings/"):
@@ -787,6 +878,7 @@ def create_server(
     port: int = 8765,
     db_path: Optional[Path] = None,
     ai_config_path: Optional[Path] = None,
+    lan_pin: Optional[str] = None,
 ) -> CubeBabyAppServer:
     """Inicializa todas as camadas do CubeBaby Studio e retorna o servidor pronto."""
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -810,7 +902,17 @@ def create_server(
     last_error: Optional[OSError] = None
     for candidate in [port] + ([port + i for i in range(1, 11)] if port else []):
         try:
-            return CubeBabyAppServer((host, candidate), store, asset_store, recording_store, online_library, tone_engine, ai_client, ui_dir)
+            return CubeBabyAppServer(
+                (host, candidate),
+                store,
+                asset_store,
+                recording_store,
+                online_library,
+                tone_engine,
+                ai_client,
+                ui_dir,
+                lan_pin=lan_pin,
+            )
         except OSError as exc:
             last_error = exc
     raise last_error or OSError("Nenhuma porta livre encontrada.")

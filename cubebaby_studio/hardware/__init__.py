@@ -16,6 +16,7 @@ from .cubebaby_sysex import (
     unpack_sysex,
     encode_knob_for_live_ram,
     send_live_param_to_hardware,
+    send_live_patch_to_hardware,
     write_full_bank_to_hardware,
     write_preset_to_hardware,
 )
@@ -85,6 +86,7 @@ __all__ = [
     "unpack_sysex",
     "encode_knob_for_live_ram",
     "send_live_param_to_hardware",
+    "send_live_patch_to_hardware",
     "write_full_bank_to_hardware",
     "write_preset_to_hardware",
 ]

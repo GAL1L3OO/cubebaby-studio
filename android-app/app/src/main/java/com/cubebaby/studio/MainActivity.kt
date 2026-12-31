@@ -2,6 +2,7 @@ package com.cubebaby.studio
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +18,11 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        private const val APP_ASSETS_ORIGIN = "https://appassets.androidplatform.net"
+        private const val REQ_RECORD_AUDIO = 101
+    }
+
     private lateinit var webView: WebView
     private lateinit var transport: UsbMidiTransport
 
@@ -24,19 +30,18 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var usbLabel = "Conecte a Cube Baby via cabo OTG"
     private val usbLogs = ArrayList<String>()
 
+    private val slotsLock = Any()
+    private val sysexLock = Any()
     @Volatile private var pendingLatch: CountDownLatch? = null
     @Volatile private var lastReadSlots: List<CubeBabyPatch>? = null
     @Volatile private var lastAckReceived = false
     private val cachedSlots = mutableListOf(CubeBabyPatch(), CubeBabyPatch(), CubeBabyPatch())
+    private var pendingWebAudioPermission: PermissionRequest? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
-        }
 
         transport = UsbMidiTransport(
             context = this,
@@ -52,9 +57,11 @@ class MainActivity : AppCompatActivity() {
             onSysExFrame = { frame ->
                 val parsed = CubeBabySysEx.parsePresetsResponse(frame)
                 if (parsed != null && parsed.size == 3) {
-                    lastReadSlots = parsed
-                    cachedSlots.clear()
-                    cachedSlots.addAll(parsed)
+                    synchronized(slotsLock) {
+                        lastReadSlots = parsed
+                        cachedSlots.clear()
+                        cachedSlots.addAll(parsed)
+                    }
                     pendingLatch?.countDown()
                 } else if (frame.size == 12 && (frame[10].toInt() and 0xFF) == 0x01) {
                     lastAckReceived = true
@@ -82,7 +89,8 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            allowFileAccess = true
+            allowFileAccess = false
+            allowContentAccess = false
             useWideViewPort = true
             loadWithOverviewMode = false
             setSupportZoom(false)
@@ -94,16 +102,62 @@ class MainActivity : AppCompatActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                // Mantém apenas assets internos no WebView; links externos abrem no navegador do sistema
+                // para nunca expor @JavascriptInterface (AndroidCubeBaby) a origens externas.
+                if (url.scheme == "https" && url.host == "appassets.androidplatform.net") {
+                    return false
+                }
+                if (url.scheme == "https" || url.scheme == "http") {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, url))
+                    } catch (_: Exception) {}
+                }
+                return true
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread { request.grant(request.resources) }
+                runOnUiThread {
+                    val originStr = request.origin?.toString() ?: ""
+                    val isTrustedOrigin = originStr == APP_ASSETS_ORIGIN || originStr.startsWith("$APP_ASSETS_ORIGIN/")
+                    val wantsAudioOnly = request.resources.all { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                    if (!isTrustedOrigin || !wantsAudioOnly) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        pendingWebAudioPermission?.deny()
+                        pendingWebAudioPermission = request
+                        ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), REQ_RECORD_AUDIO)
+                    }
+                }
             }
         }
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidCubeBaby")
-        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+        webView.loadUrl("$APP_ASSETS_ORIGIN/assets/www/index.html")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_RECORD_AUDIO) {
+            val pending = pendingWebAudioPermission
+            pendingWebAudioPermission = null
+            if (pending != null) {
+                val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    pending.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    pending.deny()
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -190,7 +244,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun readPresetsJson(): String {
+        fun readPresetsJson(): String = synchronized(sysexLock) {
             if (!usbConnected) {
                 transport.connect()
                 return JSONObject().put("ok", false).put("error", "Cube Baby não conectada via cabo USB-OTG.").toString()
@@ -213,12 +267,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun writeSinglePresetJson(slotLetter: String, patchJsonStr: String): String {
+        fun writeSinglePresetJson(slotLetter: String, patchJsonStr: String): String = synchronized(sysexLock) {
             if (!usbConnected) return JSONObject().put("ok", false).put("error", "Cube Baby não conectada via OTG.").toString()
             val idx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
-            cachedSlots[idx] = jsonToPatch(JSONObject(patchJsonStr))
             val block48 = ByteArray(48)
-            for (i in 0..2) System.arraycopy(CubeBabySysEx.encodeSlot16(cachedSlots[i]), 0, block48, i * 16, 16)
+            synchronized(slotsLock) {
+                cachedSlots[idx] = jsonToPatch(JSONObject(patchJsonStr))
+                for (i in 0..2) System.arraycopy(CubeBabySysEx.encodeSlot16(cachedSlots[i]), 0, block48, i * 16, 16)
+            }
             lastAckReceived = false
             val latch = CountDownLatch(1)
             pendingLatch = latch
@@ -228,42 +284,46 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun writeBankJson(slotsJsonStr: String): String {
+        fun writeBankJson(slotsJsonStr: String): String = synchronized(sysexLock) {
             if (!usbConnected) return JSONObject().put("ok", false).put("error", "Cube Baby não conectada via OTG.").toString()
             val j = JSONObject(slotsJsonStr)
-            listOf("A", "B", "C").forEachIndexed { i, k ->
-                if (j.has(k)) cachedSlots[i] = jsonToPatch(j.getJSONObject(k))
-            }
             val block48 = ByteArray(48)
-            for (i in 0..2) System.arraycopy(CubeBabySysEx.encodeSlot16(cachedSlots[i]), 0, block48, i * 16, 16)
+            synchronized(slotsLock) {
+                listOf("A", "B", "C").forEachIndexed { i, k ->
+                    if (j.has(k)) cachedSlots[i] = jsonToPatch(j.getJSONObject(k))
+                }
+                for (i in 0..2) System.arraycopy(CubeBabySysEx.encodeSlot16(cachedSlots[i]), 0, block48, i * 16, 16)
+            }
             val ok = transport.sendSysEx(CubeBabySysEx.buildWriteAllPresetsFrame(block48))
             return JSONObject().put("ok", ok).toString()
         }
 
         @JavascriptInterface
-        fun sendLiveParamJson(slotLetter: String, knob: String, valueStr: String): String {
+        fun sendLiveParamJson(slotLetter: String, knob: String, valueStr: String): String = synchronized(sysexLock) {
             if (!usbConnected) return JSONObject().put("ok", false).put("error", "USB OTG desconectada").toString()
             val slotIdx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
             val num = valueStr.toDoubleOrNull() ?: if (valueStr.equals("true", ignoreCase = true)) 1.0 else 0.0
-            val p = cachedSlots[slotIdx]
-            val pair: Pair<Int, Int>? = when (knob) {
-                "type_slot" -> { p.typeSlot = num.toInt().coerceIn(1, 9); 0x00 to (p.typeSlot - 1) }
-                "tone" -> { p.tone = num.roundToInt().coerceIn(0, 100); 0x01 to ((p.tone / 100.0) * 7).roundToInt().coerceIn(0, 7) }
-                "gain" -> { p.gain = num.roundToInt().coerceIn(0, 100); 0x02 to ((p.gain / 100.0) * 15).roundToInt().coerceIn(0, 15) }
-                "reverb" -> { p.reverb = num.roundToInt().coerceIn(0, 100); 0x03 to ((p.reverb / 100.0) * 15).roundToInt().coerceIn(0, 15) }
-                "delay_mix" -> { p.delayMix = num.roundToInt().coerceIn(0, 100); 0x04 to ((p.delayMix / 100.0) * 127).roundToInt().coerceIn(0, 127) }
-                "volume" -> { p.volume = num.roundToInt().coerceIn(0, 100); 0x05 to ((p.volume / 100.0) * 127).roundToInt().coerceIn(0, 127) }
-                "delay_fb" -> { p.delayFb = num.roundToInt().coerceIn(0, 100); 0x06 to ((p.delayFb / 100.0) * 31).roundToInt().coerceIn(0, 31) }
-                "delay_time" -> { p.delayTime = num.roundToInt().coerceIn(0, 100); 0x07 to ((p.delayTime / 100.0) * 127).roundToInt().coerceIn(0, 127) }
-                "mod" -> {
-                    p.mod = num.roundToInt().coerceIn(0, 100)
-                    0x08 to (if (p.mod in 44..56) 8 else ((p.mod / 100.0) * 15).roundToInt().coerceIn(0, 15))
+            val pair: Pair<Int, Int>? = synchronized(slotsLock) {
+                val p = cachedSlots[slotIdx]
+                when (knob) {
+                    "type_slot" -> { p.typeSlot = num.toInt().coerceIn(1, 9); 0x00 to (p.typeSlot - 1) }
+                    "tone" -> { p.tone = num.roundToInt().coerceIn(0, 100); 0x01 to ((p.tone / 100.0) * 7).roundToInt().coerceIn(0, 7) }
+                    "gain" -> { p.gain = num.roundToInt().coerceIn(0, 100); 0x02 to ((p.gain / 100.0) * 15).roundToInt().coerceIn(0, 15) }
+                    "reverb" -> { p.reverb = num.roundToInt().coerceIn(0, 100); 0x03 to ((p.reverb / 100.0) * 15).roundToInt().coerceIn(0, 15) }
+                    "delay_mix" -> { p.delayMix = num.roundToInt().coerceIn(0, 100); 0x04 to ((p.delayMix / 100.0) * 127).roundToInt().coerceIn(0, 127) }
+                    "volume" -> { p.volume = num.roundToInt().coerceIn(0, 100); 0x05 to ((p.volume / 100.0) * 127).roundToInt().coerceIn(0, 127) }
+                    "delay_fb" -> { p.delayFb = num.roundToInt().coerceIn(0, 100); 0x06 to ((p.delayFb / 100.0) * 31).roundToInt().coerceIn(0, 31) }
+                    "delay_time" -> { p.delayTime = num.roundToInt().coerceIn(0, 100); 0x07 to ((p.delayTime / 100.0) * 127).roundToInt().coerceIn(0, 127) }
+                    "mod" -> {
+                        p.mod = num.roundToInt().coerceIn(0, 100)
+                        0x08 to (if (p.mod in 44..56) 8 else ((p.mod / 100.0) * 15).roundToInt().coerceIn(0, 15))
+                    }
+                    "ir_cab_slot" -> { p.irCabSlot = num.toInt().coerceIn(1, 9); 0x09 to (p.irCabSlot - 1) }
+                    "footswitch_a_reverb_ir" -> { p.swAReverbIr = num > 0.5; 0x0A to if (p.swAReverbIr) 1 else 0 }
+                    "footswitch_b_mod_delay" -> { p.swBModDelay = num > 0.5; 0x0B to if (p.swBModDelay) 1 else 0 }
+                    "footswitch_c_preamp" -> { p.swCPreamp = num > 0.5; 0x0C to if (p.swCPreamp) 1 else 0 }
+                    else -> null
                 }
-                "ir_cab_slot" -> { p.irCabSlot = num.toInt().coerceIn(1, 9); 0x09 to (p.irCabSlot - 1) }
-                "footswitch_a_reverb_ir" -> { p.swAReverbIr = num > 0.5; 0x0A to if (p.swAReverbIr) 1 else 0 }
-                "footswitch_b_mod_delay" -> { p.swBModDelay = num > 0.5; 0x0B to if (p.swBModDelay) 1 else 0 }
-                "footswitch_c_preamp" -> { p.swCPreamp = num > 0.5; 0x0C to if (p.swCPreamp) 1 else 0 }
-                else -> null
             }
             if (pair == null) return JSONObject().put("ok", true).toString()
             val ok = transport.sendSysEx(CubeBabySysEx.buildLiveParamFrame(slotIdx, pair.first, pair.second))
@@ -271,11 +331,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun applyPatchLiveJson(slotLetter: String, patchJsonStr: String): String {
+        fun applyPatchLiveJson(slotLetter: String, patchJsonStr: String): String = synchronized(sysexLock) {
             if (!usbConnected) return JSONObject().put("ok", false).put("error", "USB OTG desconectada").toString()
             val slotIdx = when (slotLetter.uppercase()) { "B" -> 1; "C" -> 2; else -> 0 }
             val patch = jsonToPatch(JSONObject(patchJsonStr))
-            cachedSlots[slotIdx] = patch
+            synchronized(slotsLock) { cachedSlots[slotIdx] = patch }
             val raw16 = CubeBabySysEx.encodeSlot16(patch)
             var allOk = true
             for (pid in 0..0x0C) {

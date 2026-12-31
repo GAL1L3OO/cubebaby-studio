@@ -274,8 +274,12 @@ def _scan_linux_lsusb() -> List[DetectedUsbDevice]:
 
 def detect_cubebaby_usb(
     injected_devices: Optional[List[DetectedUsbDevice]] = None,
+    deep: bool = True,
 ) -> Dict[str, Any]:
-    """Detecta se a Cuvave / M-VAVE Cube Baby está conectada via USB no sistema atual."""
+    """Detecta se a Cuvave / M-VAVE Cube Baby está conectada via USB no sistema atual.
+
+    Quando `deep=False`, no Windows consulta apenas WinMM (instantâneo em C, sem abrir PowerShell).
+    """
     audio_interfaces: List[str] = []
     midi_interfaces: List[str] = []
 
@@ -287,7 +291,8 @@ def detect_cubebaby_usb(
         if os_name == "Windows":
             winmm_devs, audio_interfaces, midi_interfaces = _scan_windows_winmm()
             all_devices.extend(winmm_devs)
-            all_devices.extend(_scan_windows_pnp())
+            if deep:
+                all_devices.extend(_scan_windows_pnp())
         elif os_name == "Linux":
             all_devices.extend(_scan_linux_lsusb())
 

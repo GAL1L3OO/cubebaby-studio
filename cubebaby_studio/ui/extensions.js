@@ -143,14 +143,23 @@
     const query = (input?.value || "").trim();
     if (!query || !box) return;
 
-    box.innerHTML = `<div class="engineer-output empty-state">Analisando timbre para sua guitarra e buscando presets reais em cube-baby-presets.vercel.app...</div>`;
+    const offlineOnly = typeof window.isOfflineMode === "function" && window.isOfflineMode();
+    box.innerHTML = offlineOnly
+      ? `<div class="engineer-output empty-state">Calculando timbre localmente (Modo 100% Offline)...</div>`
+      : `<div class="engineer-output empty-state">Analisando timbre para sua guitarra e buscando presets reais em cube-baby-presets.vercel.app...</div>`;
     const guitar_context = getGuitarContext();
 
     try {
       const res = await fetch("/api/engineer/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, guitar_context, mode: "auto", include_community: true }),
+        body: JSON.stringify({
+          query,
+          guitar_context,
+          mode: offlineOnly ? "offline" : "auto",
+          include_community: !offlineOnly,
+          offline_only: offlineOnly,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao gerar timbre");
@@ -239,6 +248,11 @@
     appendChatMsg("user", text);
     agentChatHistory.push({ role: "user", content: text });
 
+    if (typeof window.isOfflineMode === "function" && window.isOfflineMode()) {
+      appendChatMsg("assistant", "Modo 100% Offline está ativo. Desative no topo para usar o chat na nuvem, ou use o gerador de timbres acima que funciona 100% offline.");
+      return;
+    }
+
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
@@ -277,6 +291,12 @@
     const sort = document.getElementById("comm-site-sort")?.value || "popular";
     commSiteState.page = Math.max(1, page);
     commSiteState.loadedOnce = true;
+
+    if (typeof window.isOfflineMode === "function" && window.isOfflineMode()) {
+      if (status) status.textContent = "Modo 100% Offline ativo";
+      grid.innerHTML = `<div class="engineer-output empty-state">Modo 100% Offline ativo. Desative no topo para pesquisar presets online da comunidade.</div>`;
+      return;
+    }
 
     if (status) status.textContent = "Buscando presets na comunidade...";
     grid.innerHTML = `<div class="engineer-output empty-state">Carregando presets de cube-baby-presets.vercel.app...</div>`;
