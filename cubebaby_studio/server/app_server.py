@@ -53,6 +53,16 @@ from cubebaby_studio.storage import (
 )
 
 
+MAX_BODY_BYTES = 25 * 1024 * 1024  # 25 MB (WAV/NAM em base64)
+
+LIVE_PATCH_KEYS = (
+    "type_slot", "gain", "tone", "mod",
+    "delay_time", "delay_fb", "delay_mix",
+    "reverb", "ir_cab_slot", "volume",
+    "footswitch_c_preamp", "footswitch_b_mod_delay", "footswitch_a_reverb_ir",
+)
+
+
 class CubeBabyAppServer(ThreadingHTTPServer):
     """Servidor local com estado injetado (store, engine, ai_client, ui_dir)."""
 
@@ -96,6 +106,28 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _check_write_request(self) -> bool:
+        """Bloqueia CSRF (Origin de outro site), Content-Type incorreto e corpos gigantes."""
+        origin = self.headers.get("Origin")
+        if origin and origin != "null":
+            origin_host = urllib.parse.urlparse(origin).netloc.lower()
+            if origin_host != (self.headers.get("Host") or "").lower():
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Origem não permitida."})
+                return False
+        try:
+            length = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_BODY_BYTES:
+            self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "Requisição muito grande."})
+            return False
+        if length > 0:
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Use Content-Type: application/json."})
+                return False
+        return True
+
     def _read_json_body(self) -> Dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0") or 0)
         if length <= 0:
@@ -108,15 +140,21 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             rel_path = "index.html"
         else:
             rel_path = rel_path.lstrip("/")
-        target = (self.server.ui_dir / rel_path).resolve()
-        if not str(target).startswith(str(self.server.ui_dir.resolve())) or not target.is_file():
+        ui_root = self.server.ui_dir.resolve()
+        target = (ui_root / rel_path).resolve()
+        if not target.is_relative_to(ui_root) or not target.is_file():
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Recurso não encontrado."})
             return
         mime, _ = mimetypes.guess_type(str(target))
+        mime = mime or "application/octet-stream"
+        if mime.startswith("text/") or mime in ("application/javascript", "application/json", "image/svg+xml"):
+            mime += "; charset=utf-8"
         content = target.read_bytes()
         self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", f"{mime or 'application/octet-stream'}; charset=utf-8")
+        self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(content)
 
@@ -212,31 +250,18 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/presets":
             q = qs.get("q", [""])[0]
             tone_type = qs.get("tone_type", [""])[0]
-            items = self.server.store.list_presets(query=q, tone_type=tone_type)
+            try:
+                limit = int(qs.get("limit", ["0"])[0] or 0) or None
+                offset = int(qs.get("offset", ["0"])[0] or 0)
+            except ValueError:
+                limit, offset = None, 0
+            items = self.server.store.list_presets(query=q, tone_type=tone_type, limit=limit, offset=offset)
             self._send_json(HTTPStatus.OK, {"presets": items, "total": len(items)})
             return
 
         if path == "/api/presets/export":
             preset_id = qs.get("id", [None])[0]
             self._send_json(HTTPStatus.OK, self.server.store.export_json(preset_id=preset_id))
-            return
-
-        if path.startswith("/api/recordings/"):
-            rec_id = path.removeprefix("/api/recordings/").strip("/")
-            deleted = self.server.recording_store.delete_recording(rec_id)
-            if not deleted:
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Gravação não encontrada."})
-                return
-            self._send_json(HTTPStatus.OK, {"deleted": True, "id": rec_id})
-            return
-
-        if path.startswith("/api/assets/irs/"):
-            ir_id = path.removeprefix("/api/assets/irs/").strip("/")
-            deleted = self.server.asset_store.delete_ir(ir_id)
-            if not deleted:
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "IR não encontrado."})
-                return
-            self._send_json(HTTPStatus.OK, {"deleted": True, "id": ir_id})
             return
 
         if path == "/api/community/site/presets":
@@ -273,6 +298,8 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if not self._check_write_request():
+            return
 
         try:
             body = self._read_json_body()
@@ -299,6 +326,29 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 out_port_id=int(out_id) if out_id not in (None, "") else None,
             )
             self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/hardware/midi/live-patch":
+            # Envia o patch inteiro numa única requisição HTTP (antes eram 13 em sequência)
+            slot = str(body.get("slot") or "A").upper()
+            patch_data = body.get("patch") or {}
+            in_id = body.get("in_port_id")
+            out_id = body.get("out_port_id")
+            in_port = int(in_id) if in_id not in (None, "") else None
+            out_port = int(out_id) if out_id not in (None, "") else None
+            sent = []
+            for knob in LIVE_PATCH_KEYS:
+                if knob not in patch_data:
+                    continue
+                res = send_live_param_to_hardware(
+                    slot_letter=slot, knob_name=knob, ui_value=patch_data[knob],
+                    in_port_id=in_port, out_port_id=out_port,
+                )
+                if not res.get("ok"):
+                    self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "failed_knob": knob, "sent": sent, "error": res.get("error")})
+                    return
+                sent.append(knob)
+            self._send_json(HTTPStatus.OK, {"ok": True, "sent": sent})
             return
 
         if path == "/api/hardware/midi/write-bank":
@@ -653,6 +703,8 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if not self._check_write_request():
+            return
 
         try:
             body = self._read_json_body()
@@ -674,6 +726,24 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        if not self._check_write_request():
+            return
+
+        if path.startswith("/api/recordings/"):
+            rec_id = path.removeprefix("/api/recordings/").strip("/")
+            if not self.server.recording_store.delete_recording(rec_id):
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Gravação não encontrada."})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "id": rec_id})
+            return
+
+        if path.startswith("/api/assets/irs/"):
+            ir_id = path.removeprefix("/api/assets/irs/").strip("/")
+            if not self.server.asset_store.delete_ir(ir_id):
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "IR não encontrado."})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "id": ir_id})
+            return
 
         if path.startswith("/api/presets/"):
             preset_id = path.removeprefix("/api/presets/").strip("/")
@@ -685,6 +755,31 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint não encontrado."})
+
+
+def _backup_database(db_file: Path, keep: int = 7) -> None:
+    """Cria um backup diário consistente do banco (API de backup do SQLite) e mantém os últimos `keep`."""
+    import sqlite3
+    from datetime import date
+
+    try:
+        if not db_file.is_file():
+            return
+        backup_dir = db_file.parent / "backups"
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        target = backup_dir / f"{db_file.stem}_{date.today().isoformat()}.db"
+        if not target.exists():
+            src = sqlite3.connect(str(db_file))
+            dst = sqlite3.connect(str(target))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
+        for old in sorted(backup_dir.glob(f"{db_file.stem}_*.db"))[:-keep]:
+            old.unlink(missing_ok=True)
+    except Exception as exc:  # backup nunca deve impedir o app de abrir
+        print(f"[aviso] Backup automático falhou: {exc}")
 
 
 def create_server(
@@ -702,6 +797,8 @@ def create_server(
         ui_dir = base_dir / "ui"
         runtime_root = base_dir.parent
     resolved_db = db_path or (runtime_root / "data" / "cubebaby_presets.db")
+    if db_path is None:
+        _backup_database(resolved_db)
     store = PresetStore(resolved_db)
     asset_store = AssetStore(resolved_db.parent)
     recording_store = RecordingStore(resolved_db.parent)
@@ -709,4 +806,11 @@ def create_server(
     seed_default_presets(store)
     tone_engine = ToneEngine()
     ai_client = CloudAIClient(config_path=ai_config_path)
-    return CubeBabyAppServer((host, port), store, asset_store, recording_store, online_library, tone_engine, ai_client, ui_dir)
+    # Se a porta estiver ocupada, tenta as próximas 10 automaticamente
+    last_error: Optional[OSError] = None
+    for candidate in [port] + ([port + i for i in range(1, 11)] if port else []):
+        try:
+            return CubeBabyAppServer((host, candidate), store, asset_store, recording_store, online_library, tone_engine, ai_client, ui_dir)
+        except OSError as exc:
+            last_error = exc
+    raise last_error or OSError("Nenhuma porta livre encontrada.")

@@ -42,6 +42,46 @@ const KNOB_META = {
   volume: { label: "VOLUME", min: 0, max: 100, step: 1 },
 };
 
+/* ==================== DESFAZER / REFAZER (Ctrl+Z / Ctrl+Y) ==================== */
+const patchHistory = { past: [], future: [], lastAt: 0 };
+
+function recordHistory() {
+  // Agrupa alterações contínuas (ex.: arrastar um knob) em um único passo
+  const now = Date.now();
+  if (now - patchHistory.lastAt < 600) { patchHistory.lastAt = now; return; }
+  patchHistory.lastAt = now;
+  const snap = JSON.stringify(state.patch);
+  if (patchHistory.past[patchHistory.past.length - 1] === snap) return;
+  patchHistory.past.push(snap);
+  if (patchHistory.past.length > 100) patchHistory.past.shift();
+  patchHistory.future.length = 0;
+}
+
+function undoPatch() {
+  if (!patchHistory.past.length) { showToast("Nada para desfazer."); return; }
+  patchHistory.future.push(JSON.stringify(state.patch));
+  applyPatchToPedal(JSON.parse(patchHistory.past.pop()), { recordUndo: false });
+  patchHistory.lastAt = 0;
+  showToast("Desfeito (Ctrl+Y para refazer)");
+}
+
+function redoPatch() {
+  if (!patchHistory.future.length) { showToast("Nada para refazer."); return; }
+  patchHistory.past.push(JSON.stringify(state.patch));
+  applyPatchToPedal(JSON.parse(patchHistory.future.pop()), { recordUndo: false });
+  patchHistory.lastAt = 0;
+  showToast("Refeito");
+}
+
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  const typing = ["input", "textarea", "select"].includes(tag) && e.target.type !== "range";
+  if (typing || !(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); undoPatch(); }
+  else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redoPatch(); }
+});
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -149,6 +189,7 @@ function setKnobValue(key, rawVal) {
   const snapped = Math.round(rawVal / meta.step) * meta.step;
   const clamped = Math.max(meta.min, Math.min(meta.max, snapped));
   if (state.patch[key] === clamped) return;
+  recordHistory();
   state.patch[key] = clamped;
   syncUIWithPatch();
   pushLiveParamIfEnabled(key, clamped);
@@ -276,21 +317,25 @@ function renderSignalChain() {
     .join("");
 }
 
-async function refreshLivePhysicalInstructions() {
+let _instrTimer = null;
+function refreshLivePhysicalInstructions() {
   const list = document.getElementById("live-physical-steps");
   if (!list) return;
-  try {
-    const res = await fetch("/api/patch/instructions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ patch: state.patch, target_slot: state.targetSlot }),
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    list.innerHTML = (data.physical_instructions || [])
-      .map((step) => `<li>${escapeHtml(step.replace(/^\d+\.\s*/, ""))}</li>`)
-      .join("");
-  } catch (_) {}
+  clearTimeout(_instrTimer);
+  _instrTimer = setTimeout(async () => {
+    try {
+      const res = await fetch("/api/patch/instructions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ patch: state.patch, target_slot: state.targetSlot }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      list.innerHTML = (data.physical_instructions || [])
+        .map((step) => `<li>${escapeHtml(step.replace(/^\d+\.\s*/, ""))}</li>`)
+        .join("");
+    } catch (_) {}
+  }, 150);
 }
 
 function syncUIWithPatch() {
@@ -333,41 +378,34 @@ async function pushFullPatchLiveIfEnabled(patchObj = state.patch) {
   try {
     const inVal = document.getElementById("midi-in-select")?.value ?? "";
     const outVal = document.getElementById("midi-out-select")?.value ?? "";
-    const keys = [
-      "type_slot", "gain", "tone", "mod",
-      "delay_time", "delay_fb", "delay_mix",
-      "reverb", "ir_cab_slot", "volume",
-      "footswitch_c_preamp", "footswitch_b_mod_delay", "footswitch_a_reverb_ir",
-    ];
-    for (const knob of keys) {
-      if (patchObj[knob] === undefined) continue;
-      const res = await fetch("/api/hardware/midi/live-param", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slot: state.targetSlot || "A",
-          knob,
-          value: patchObj[knob],
-          in_port_id: inVal === "" ? null : Number(inVal),
-          out_port_id: outVal === "" ? null : Number(outVal),
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        state.usbLiveSync = false;
-        const cb = document.getElementById("toggle-usb-live-sync");
-        if (cb) cb.checked = false;
-        showToast(`USB Live Sync pausado: ${data.error || "sem resposta"}`);
-        break;
-      }
+    // Uma única requisição para o patch inteiro (antes eram 13 em sequência)
+    const res = await fetch("/api/hardware/midi/live-patch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slot: state.targetSlot || "A",
+        patch: patchObj,
+        in_port_id: inVal === "" ? null : Number(inVal),
+        out_port_id: outVal === "" ? null : Number(outVal),
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      state.usbLiveSync = false;
+      const cb = document.getElementById("toggle-usb-live-sync");
+      if (cb) cb.checked = false;
+      showToast(`USB Live Sync pausado: ${data.error || "sem resposta"}`);
     }
-  } catch (_) {}
+  } catch (err) {
+    console.error("Falha no USB Live Sync:", err);
+  }
   finally {
     _fullSyncBusy = false;
   }
 }
 
-function applyPatchToPedal(patchObj, { pushLive = true } = {}) {
+function applyPatchToPedal(patchObj, { pushLive = true, recordUndo = true } = {}) {
+  if (recordUndo) { patchHistory.lastAt = 0; recordHistory(); patchHistory.lastAt = 0; }
   const keys = Object.keys(state.patch);
   keys.forEach((k) => {
     if (patchObj[k] !== undefined) state.patch[k] = patchObj[k];
@@ -1518,6 +1556,7 @@ function renderPresetsGrid() {
       } else if (act === "export") {
         downloadJson(`/api/presets/export?id=${encodeURIComponent(id)}`, `${preset.song_name.toLowerCase().replace(/\s+/g, "_")}.json`);
       } else if (act === "delete") {
+        if (!confirm(`Excluir o preset "${preset.song_name}"? Esta ação não pode ser desfeita.`)) return;
         await fetch(`/api/presets/${id}`, { method: "DELETE" });
         await loadPresets();
         showToast("Preset removido.");
@@ -2682,6 +2721,7 @@ async function loadImportedIrs() {
   });
   container.querySelectorAll("[data-del-ir]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!confirm("Remover este IR da biblioteca local?")) return;
       await fetch(`/api/assets/irs/${btn.dataset.delIr}`, { method: "DELETE" });
       await loadImportedIrs();
       showToast("IR removido da biblioteca local.");
@@ -3382,6 +3422,7 @@ async function loadRecordingsList() {
 
   box.querySelectorAll("[data-del-rec]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!confirm("Excluir esta gravação? O arquivo .WAV será apagado.")) return;
       await fetch(`/api/recordings/${btn.dataset.delRec}`, { method: "DELETE" });
       await loadRecordingsList();
       showToast("Gravação removida.");
@@ -3642,6 +3683,8 @@ function bindEvents() {
   document.querySelectorAll(".footswitch").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.switch;
+      patchHistory.lastAt = 0;
+      recordHistory();
       state.patch[key] = !state.patch[key];
       syncUIWithPatch();
       pushLiveParamIfEnabled(key, state.patch[key]);
@@ -3890,7 +3933,11 @@ function bindEvents() {
   });
 
   document.getElementById("engineer-form")?.addEventListener("submit", handleEngineerSubmit);
-  document.getElementById("lib-search").addEventListener("input", loadPresets);
+  let _libSearchTimer = null;
+  document.getElementById("lib-search").addEventListener("input", () => {
+    clearTimeout(_libSearchTimer);
+    _libSearchTimer = setTimeout(loadPresets, 250);
+  });
   document.getElementById("lib-tone-filter").addEventListener("change", loadPresets);
   document.getElementById("btn-export-all").addEventListener("click", () => {
     downloadJson("/api/presets/export", "cubebaby_studio_presets.json");

@@ -22,6 +22,12 @@ Ou use o inicializador incluso:
 .\start-windows.ps1
 ```
 
+*(Opcional)* Para acessar também pelo celular na mesma rede Wi-Fi (libera escuta em `0.0.0.0`):
+
+```powershell
+python .\main.py --lan
+```
+
 *(Opcional)* Para janela desktop nativa dedicada via `pywebview`:
 
 ```powershell

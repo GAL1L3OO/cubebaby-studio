@@ -24,8 +24,9 @@ class PresetStore:
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         """Abre conexão SQLite garantindo commit/rollback e fechamento explícito do handle (Windows-safe)."""
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=10)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA synchronous=NORMAL")
         try:
             yield conn
             conn.commit()
@@ -55,6 +56,10 @@ class PresetStore:
                 )
                 """
             )
+            # WAL: leituras não bloqueiam escritas (servidor multi-thread)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_presets_updated ON presets(updated_at DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_presets_tone ON presets(tone_type)")
 
     def _row_to_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
         patch = CubeBabyPatch.from_dict(json.loads(row["patch_json"])).to_dict()
@@ -78,7 +83,9 @@ class PresetStore:
             row = conn.execute("SELECT COUNT(*) AS total FROM presets").fetchone()
             return int(row["total"]) if row else 0
 
-    def list_presets(self, query: str = "", tone_type: str = "") -> List[Dict[str, Any]]:
+    def list_presets(
+        self, query: str = "", tone_type: str = "", limit: Optional[int] = None, offset: int = 0
+    ) -> List[Dict[str, Any]]:
         sql = "SELECT * FROM presets WHERE 1=1"
         params: List[Any] = []
         if query.strip():
@@ -89,6 +96,9 @@ class PresetStore:
             sql += " AND LOWER(tone_type) = ?"
             params.append(tone_type.strip().lower())
         sql += " ORDER BY updated_at DESC"
+        if limit is not None and limit > 0:
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([int(limit), max(0, int(offset))])
         with self._connect() as conn:
             rows = conn.execute(sql, params).fetchall()
         return [self._row_to_dict(r) for r in rows]
