@@ -137,7 +137,13 @@
                 <div class="cb01-pedal-sub">GUITAR EFFECTS PROCESSOR</div>
               </div>
             </div>
-            <span class="cb01-pedal-series">CB-01 / STUDIO SERIES</span>
+            <div class="cb01-pedal-right">
+              <div class="undo-redo-group" role="group" aria-label="Desfazer e refazer">
+                <button id="btn-undo" type="button" class="mini-icon-btn" title="Desfazer" aria-label="Desfazer" disabled>↶</button>
+                <button id="btn-redo" type="button" class="mini-icon-btn" title="Refazer" aria-label="Refazer" disabled>↷</button>
+              </div>
+              <span class="cb01-pedal-series">CB-01 / v2.1</span>
+            </div>
           </header>
 
           <!-- 10 Physical Controls Left-to-Right -->
@@ -372,12 +378,12 @@
 
       </section>
 
-      <!-- ==================== VIEW 4: PRESETS ==================== -->
+      <!-- ==================== VIEW 4: PRESETS & BIBLIOTECA ==================== -->
       <section id="view-presets" class="view" aria-label="Biblioteca de Presets">
 
         <div class="presets-head">
           <div>
-            <h1 class="page-title">Presets Salvos</h1>
+            <h1 class="page-title">Biblioteca de Timbres</h1>
             <span id="presets-count-sub" class="mono-muted">3 SLOTS NA MEMÓRIA</span>
           </div>
           <button id="btn-save-current-preset" type="button" class="btn-primary">
@@ -389,7 +395,44 @@
           </button>
         </div>
 
-        <div id="presets-list" class="presets-list"></div>
+        <!-- Sub-abas: Meus Presets | Comunidade Online -->
+        <div class="subtab-bar" role="tablist" aria-label="Fonte da biblioteca">
+          <button id="btn-tab-local" type="button" role="tab" aria-selected="true" class="subtab-btn active">Meus Presets</button>
+          <button id="btn-tab-community" type="button" role="tab" aria-selected="false" class="subtab-btn">Comunidade Online</button>
+        </div>
+
+        <!-- Painel Local -->
+        <div id="local-presets-panel">
+          <div class="search-row">
+            <input id="local-preset-search" type="search" class="hw-input" placeholder="Filtrar presets locais e catálogo..." autocomplete="off" />
+          </div>
+          <div id="presets-list" class="presets-list"></div>
+        </div>
+
+        <!-- Painel Comunidade Online (cube-baby-presets.vercel.app) -->
+        <div id="community-presets-panel" class="hidden">
+          <div class="hw-card community-controls">
+            <div class="search-row">
+              <input id="community-search" type="search" class="hw-input" placeholder="Buscar música, banda ou timbre (ex: Slash, Metal)..." autocomplete="off" />
+              <button id="btn-community-search" type="button" class="btn-primary">Buscar</button>
+            </div>
+            <div class="community-bar-bottom">
+              <select id="community-sort" class="hw-select community-sort-sel" aria-label="Ordenar presets da comunidade">
+                <option value="popular">Mais votados</option>
+                <option value="recent">Mais recentes</option>
+              </select>
+              <span id="community-status" class="mono-muted">cube-baby-presets.vercel.app</span>
+            </div>
+          </div>
+
+          <div id="community-list" class="presets-list"></div>
+
+          <div id="community-pagination" class="pagination-bar hidden">
+            <button id="btn-comm-prev" type="button" class="btn-elevated">← Anterior</button>
+            <span id="comm-page-label" class="mono-muted">Página 1</span>
+            <button id="btn-comm-next" type="button" class="btn-elevated">Próxima →</button>
+          </div>
+        </div>
 
       </section>
 
@@ -449,11 +492,34 @@
         <button id="btn-close-diag" type="button" class="btn-elevated">Fechar</button>
       </div>
 
+      <div class="offline-row">
+        <div>
+          <div class="offline-title">Modo 100% Offline</div>
+          <div class="offline-sub">Bloqueia IA Online e Biblioteca da Comunidade</div>
+        </div>
+        <button id="btn-offline-mode" type="button" role="switch" aria-checked="false" class="live-toggle">
+          <span class="led-dot" aria-hidden="true"></span>
+          <span id="offline-mode-lbl">OFF</span>
+        </button>
+      </div>
+
       <pre id="diag-logs" class="diag-log-box">Aguardando logs USB-OTG...</pre>
 
       <div class="modal-actions">
         <button id="btn-diag-reconnect" type="button" class="btn-primary btn-full-sm">Reconectar OTG</button>
         <button id="btn-diag-read" type="button" class="btn-elevated btn-full-sm">Testar Leitura SysEx</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-sheet">
+      <h2 id="confirm-title" class="page-title">Confirmar ação</h2>
+      <p id="confirm-message" class="confirm-msg"></p>
+      <div class="modal-actions">
+        <button id="btn-confirm-cancel" type="button" class="btn-elevated btn-full-sm">Cancelar</button>
+        <button id="btn-confirm-ok" type="button" class="btn-primary btn-full-sm">Confirmar</button>
       </div>
     </div>
   </div>

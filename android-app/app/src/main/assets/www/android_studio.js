@@ -68,6 +68,7 @@
   const state = {
     slot: "A",
     liveSync: true,
+    offlineOnly: localStorage.getItem("cb_android_offline_only") === "1",
     usbConnected: false,
     usbLabel: "Desconectada",
     slots: {
@@ -77,6 +78,18 @@
     },
     patch: DEFAULT_PATCH(5, 68, 3),
     builtinPresets: [],
+    localFilter: "",
+    presetsSubTab: "local",
+    community: {
+      loaded: false,
+      loading: false,
+      query: "",
+      sort: "popular",
+      page: 1,
+      limit: 16,
+      total: 0,
+      items: [],
+    },
     lastAiResult: {
       name: "Rock Clássico Plexi",
       patch: DEFAULT_PATCH(5, 70, 3),
@@ -87,6 +100,59 @@
     tunerStream: null,
     tunerRaf: 0,
   };
+
+  /* ==================== DESFAZER / REFAZER ==================== */
+  const patchHistory = { past: [], future: [], lastAt: 0 };
+
+  function updateUndoButtons() {
+    const u = document.getElementById("btn-undo");
+    const r = document.getElementById("btn-redo");
+    if (u) u.disabled = patchHistory.past.length === 0;
+    if (r) r.disabled = patchHistory.future.length === 0;
+  }
+
+  function recordHistory(force = false) {
+    const now = Date.now();
+    if (!force && now - patchHistory.lastAt < 600) { patchHistory.lastAt = now; return; }
+    patchHistory.lastAt = now;
+    const snap = JSON.stringify(state.patch);
+    if (patchHistory.past[patchHistory.past.length - 1] === snap) return;
+    patchHistory.past.push(snap);
+    if (patchHistory.past.length > 50) patchHistory.past.shift();
+    patchHistory.future.length = 0;
+    updateUndoButtons();
+  }
+
+  function undoPatch() {
+    if (!patchHistory.past.length) { toast("Nada para desfazer."); return; }
+    patchHistory.future.push(JSON.stringify(state.patch));
+    applyPatchLive(JSON.parse(patchHistory.past.pop()), state.slot, { recordUndo: false, silentToast: true });
+    patchHistory.lastAt = 0;
+    updateUndoButtons();
+    toast("Desfeito");
+  }
+
+  function redoPatch() {
+    if (!patchHistory.future.length) { toast("Nada para refazer."); return; }
+    patchHistory.past.push(JSON.stringify(state.patch));
+    applyPatchLive(JSON.parse(patchHistory.future.pop()), state.slot, { recordUndo: false, silentToast: true });
+    patchHistory.lastAt = 0;
+    updateUndoButtons();
+    toast("Refeito");
+  }
+
+  /* ==================== CONFIRMAÇÃO MODAL ==================== */
+  let _confirmCb = null;
+  function askConfirm(title, message, onConfirm) {
+    const modal = document.getElementById("confirm-modal");
+    const tEl = document.getElementById("confirm-title");
+    const mEl = document.getElementById("confirm-message");
+    if (!modal || !tEl || !mEl) { onConfirm(); return; }
+    tEl.textContent = title;
+    mEl.textContent = message;
+    _confirmCb = onConfirm;
+    modal.classList.remove("hidden");
+  }
 
   let toastTimer = null;
   function toast(msg) {
@@ -157,7 +223,8 @@
     }, 30);
   }
 
-  function applyPatchLive(patchObj, targetSlot = state.slot) {
+  function applyPatchLive(patchObj, targetSlot = state.slot, { recordUndo = true, silentToast = false } = {}) {
+    if (recordUndo) { recordHistory(true); patchHistory.lastAt = 0; }
     state.slot = targetSlot;
     state.patch = { ...DEFAULT_PATCH(), ...patchObj };
     state.slots[state.slot] = { ...state.patch };
@@ -166,10 +233,12 @@
     if (native && state.usbConnected) {
       try {
         const res = JSON.parse(native.applyPatchLiveJson(state.slot, JSON.stringify(state.patch)));
-        if (res.ok) toast(`Timbre enviado ao vivo para Slot ${state.slot}`);
-        else toast(res.error || "Falha ao enviar timbre via OTG");
+        if (!silentToast) {
+          if (res.ok) toast(`Timbre enviado ao vivo para Slot ${state.slot}`);
+          else toast(res.error || "Falha ao enviar timbre via OTG");
+        }
       } catch (_) {}
-    } else {
+    } else if (!silentToast) {
       toast(`Timbre carregado no Slot ${state.slot}`);
     }
   }
@@ -240,6 +309,7 @@
     const m = KNOBS[key];
     const v = Math.max(m.min, Math.min(m.max, Math.round(raw / m.step) * m.step));
     if (state.patch[key] === v) return;
+    recordHistory(false);
     state.patch[key] = v;
     state.slots[state.slot][key] = v;
     renderPedal();
@@ -616,23 +686,27 @@
 
     const base = offlineSmartPatch(prompt);
     let explanation = `${PREAMPS[base.patch.type_slot - 1]} + ${IR_CABS[base.patch.ir_cab_slot - 1]}.`;
-    try {
-      const res = await fetch("https://text.pollinations.ai/openai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "openai",
-          messages: [{
-            role: "user",
-            content: `Você é engenheiro de timbre da pedaleira M-VAVE Cube Baby. Pedido: "${prompt}". Responda em 2 frases curtas e diretas em português explicando o timbre.`,
-          }],
-        }),
-      });
-      if (res.ok) {
-        const d = await res.json();
-        if (d?.choices?.[0]?.message?.content) explanation = d.choices[0].message.content.trim();
-      }
-    } catch (_) {}
+    if (!state.offlineOnly) {
+      try {
+        const res = await fetch("https://text.pollinations.ai/openai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "openai",
+            messages: [{
+              role: "user",
+              content: `Você é engenheiro de timbre da pedaleira M-VAVE Cube Baby. Pedido: "${prompt}". Responda em 2 frases curtas e diretas em português explicando o timbre.`,
+            }],
+          }),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          if (d?.choices?.[0]?.message?.content) explanation = d.choices[0].message.content.trim();
+        }
+      } catch (_) {}
+    } else {
+      explanation += " (Modo 100% Offline ativo.)";
+    }
 
     state.lastAiResult = { name: base.name, patch: base.patch, explanation };
     const p = base.patch;
@@ -671,12 +745,20 @@
   function renderPresets() {
     const listEl = document.getElementById("presets-list");
     if (!listEl) return;
-    const my = getMyPresets();
-    const totalCount = 3 + my.length + state.builtinPresets.length;
-    const countSub = document.getElementById("presets-count-sub");
-    if (countSub) countSub.textContent = `${totalCount} TIMBRES NA MEMÓRIA`;
+    const myAll = getMyPresets();
+    const q = (state.localFilter || "").trim().toLowerCase();
+    const my = q ? myAll.filter((x) => `${x.name}`.toLowerCase().includes(q)) : myAll;
+    const builtins = q
+      ? state.builtinPresets.filter((x) => `${x.name} ${x.artist}`.toLowerCase().includes(q))
+      : state.builtinPresets.slice(0, 12);
 
-    const hwHtml = ["A", "B", "C"].map((s) => {
+    const totalCount = 3 + myAll.length + state.builtinPresets.length;
+    const countSub = document.getElementById("presets-count-sub");
+    if (countSub && state.presetsSubTab === "local") {
+      countSub.textContent = `${totalCount} TIMBRES NA MEMÓRIA`;
+    }
+
+    const hwHtml = q ? "" : ["A", "B", "C"].map((s) => {
       const sp = state.slots[s];
       const isAct = state.slot === s;
       const title = `${PREAMP_SHORT[(sp.type_slot || 1) - 1]} · ${IR_SHORT[(sp.ir_cab_slot || 1) - 1]}`;
@@ -705,12 +787,14 @@
         </header>
         <p class="preset-card-sub">${escapeHtml(patchSummary(item.patch))}</p>
         <footer class="preset-card-foot">
-          <button type="button" class="btn-elevated" data-del-my="${escapeHtml(item.id)}">Excluir</button>
+          <button type="button" class="btn-elevated" data-del-my="${escapeHtml(item.id)}" data-del-name="${escapeHtml(item.name)}">Excluir</button>
           <button type="button" class="btn-outline-amber" data-load-my="${escapeHtml(item.id)}">Carregar</button>
         </footer>
       </article>`).join("");
 
-    const biHtml = state.builtinPresets.slice(0, 12).map((item, idx) => `
+    const biHtml = builtins.map((item) => {
+      const realIdx = state.builtinPresets.indexOf(item);
+      return `
       <article class="preset-card">
         <header class="preset-card-head">
           <h2 class="preset-card-title">${escapeHtml(item.name)}</h2>
@@ -718,11 +802,12 @@
         </header>
         <p class="preset-card-sub">${escapeHtml(patchSummary(item.patch))}</p>
         <footer class="preset-card-foot">
-          <button type="button" class="btn-outline-amber" data-load-bi="${idx}">Carregar</button>
+          <button type="button" class="btn-outline-amber" data-load-bi="${realIdx}">Carregar</button>
         </footer>
-      </article>`).join("");
+      </article>`;
+    }).join("");
 
-    listEl.innerHTML = hwHtml + myHtml + biHtml;
+    listEl.innerHTML = (hwHtml + myHtml + biHtml) || `<div class="empty-state-box">Nenhum preset local encontrado para "${escapeHtml(q)}".</div>`;
 
     listEl.querySelectorAll("[data-load-slot]").forEach((b) => b.addEventListener("click", () => {
       const s = b.dataset.loadSlot;
@@ -740,13 +825,127 @@
       if (found) applyPatchLive(found.patch, state.slot);
     }));
     listEl.querySelectorAll("[data-del-my]").forEach((b) => b.addEventListener("click", () => {
-      localStorage.setItem("cb_android_my_presets", JSON.stringify(getMyPresets().filter((x) => x.id !== b.dataset.delMy)));
-      renderPresets();
+      const delId = b.dataset.delMy;
+      const delName = b.dataset.delName || "este preset";
+      askConfirm("Excluir preset", `Tem certeza que deseja excluir "${delName}"?`, () => {
+        localStorage.setItem("cb_android_my_presets", JSON.stringify(getMyPresets().filter((x) => x.id !== delId)));
+        renderPresets();
+        toast("Preset excluído.");
+      });
     }));
     listEl.querySelectorAll("[data-load-bi]").forEach((b) => b.addEventListener("click", () => {
       const item = state.builtinPresets[Number(b.dataset.loadBi)];
       if (item) applyPatchLive(item.patch, state.slot);
     }));
+  }
+
+  /* ==================== BIBLIOTECA DA COMUNIDADE ONLINE ==================== */
+  function renderCommunityList() {
+    const listEl = document.getElementById("community-list");
+    const statusEl = document.getElementById("community-status");
+    const pagEl = document.getElementById("community-pagination");
+    const pageLbl = document.getElementById("comm-page-label");
+    const prevBtn = document.getElementById("btn-comm-prev");
+    const nextBtn = document.getElementById("btn-comm-next");
+    const countSub = document.getElementById("presets-count-sub");
+    if (!listEl) return;
+
+    const c = state.community;
+    if (state.offlineOnly) {
+      if (statusEl) statusEl.textContent = "Modo 100% Offline ativo";
+      if (pagEl) pagEl.classList.add("hidden");
+      listEl.innerHTML = `<div class="empty-state-box">Modo 100% Offline ativado nas configurações. Desative-o para navegar nos presets da comunidade.</div>`;
+      return;
+    }
+    if (c.loading) {
+      if (statusEl) statusEl.textContent = "Buscando na comunidade...";
+      listEl.innerHTML = `<div class="empty-state-box">Carregando timbres de cube-baby-presets.vercel.app...</div>`;
+      return;
+    }
+    if (c.error) {
+      if (statusEl) statusEl.textContent = "Sem conexão";
+      if (pagEl) pagEl.classList.add("hidden");
+      listEl.innerHTML = `<div class="empty-state-box">${escapeHtml(c.error)}</div>`;
+      return;
+    }
+    if (!c.items.length) {
+      if (statusEl) statusEl.textContent = "0 resultados";
+      if (pagEl) pagEl.classList.add("hidden");
+      listEl.innerHTML = `<div class="empty-state-box">Nenhum timbre encontrado para essa busca.</div>`;
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil((c.total || c.items.length) / c.limit));
+    if (statusEl) statusEl.textContent = `${c.total} timbres · pág. ${c.page}/${totalPages}`;
+    if (countSub && state.presetsSubTab === "community") {
+      countSub.textContent = `${c.total} TIMBRES NA COMUNIDADE`;
+    }
+
+    listEl.innerHTML = c.items.map((item, idx) => `
+      <article class="preset-card">
+        <header class="preset-card-head">
+          <h2 class="preset-card-title">${escapeHtml(item.name)}</h2>
+          <div class="preset-badges">
+            <span class="vote-badge">▲ ${Number(item.vote_score || 0)}</span>
+            <span class="mono-muted">${escapeHtml(item.author || "Comunidade")}</span>
+          </div>
+        </header>
+        <p class="preset-card-sub">${escapeHtml(item.mapped_preamp || "")} · ${escapeHtml(item.mapped_ir || "")}</p>
+        ${item.description ? `<p class="community-desc">${escapeHtml(item.description)}</p>` : ""}
+        <footer class="preset-card-foot">
+          <button type="button" class="btn-elevated" data-comm-save="${idx}">Salvar Local</button>
+          <button type="button" class="btn-primary" data-comm-apply="${idx}">Aplicar no Pedal</button>
+        </footer>
+      </article>`).join("");
+
+    listEl.querySelectorAll("[data-comm-apply]").forEach((b) => b.addEventListener("click", () => {
+      const item = c.items[Number(b.dataset.commApply)];
+      if (item?.patch) applyPatchLive(item.patch, state.slot);
+    }));
+    listEl.querySelectorAll("[data-comm-save]").forEach((b) => b.addEventListener("click", () => {
+      const item = c.items[Number(b.dataset.commSave)];
+      if (item?.patch) saveMyPreset(`${item.name} (${item.author || "Comunidade"})`, item.patch);
+    }));
+
+    if (pagEl) pagEl.classList.toggle("hidden", totalPages <= 1);
+    if (pageLbl) pageLbl.textContent = `Página ${c.page} / ${totalPages}`;
+    if (prevBtn) prevBtn.disabled = c.page <= 1;
+    if (nextBtn) nextBtn.disabled = c.page >= totalPages;
+  }
+
+  function loadCommunityPresets(pageOverride = null) {
+    const c = state.community;
+    if (pageOverride !== null) c.page = Math.max(1, pageOverride);
+    if (state.offlineOnly) { renderCommunityList(); return; }
+    if (!native || typeof native.searchCommunityPresetsJson !== "function") {
+      c.error = "Biblioteca online disponível no aplicativo Android instalado (APK).";
+      renderCommunityList();
+      return;
+    }
+    c.loading = true;
+    c.error = "";
+    renderCommunityList();
+    setTimeout(() => {
+      try {
+        const raw = native.searchCommunityPresetsJson(c.query || "", c.sort || "popular", c.page, c.limit);
+        const data = JSON.parse(raw);
+        if (data.ok) {
+          c.items = Array.isArray(data.presets) ? data.presets : [];
+          c.total = Number(data.total || c.items.length);
+          c.loaded = true;
+          c.error = "";
+        } else {
+          c.items = [];
+          c.error = data.error || "Falha ao consultar biblioteca da comunidade.";
+        }
+      } catch (_) {
+        c.items = [];
+        c.error = "Erro ao ler resposta da biblioteca da comunidade.";
+      } finally {
+        c.loading = false;
+        renderCommunityList();
+      }
+    }, 20);
   }
 
   async function loadCatalogPresets() {
@@ -786,6 +985,7 @@
     document.querySelectorAll("[data-sw]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.sw;
+        recordHistory(true);
         const next = !state.patch[key];
         state.patch[key] = next;
         state.slots[state.slot][key] = next;
@@ -793,6 +993,10 @@
         sendParamLive(key, next ? 1 : 0);
       });
     });
+
+    document.getElementById("btn-undo")?.addEventListener("click", undoPatch);
+    document.getElementById("btn-redo")?.addEventListener("click", redoPatch);
+    updateUndoButtons();
 
     document.getElementById("btn-live-toggle").addEventListener("click", (e) => {
       state.liveSync = !state.liveSync;
@@ -871,12 +1075,88 @@
       saveMyPreset(name, state.patch);
     });
 
+    /* Sub-abas de Presets (Local vs Comunidade Online) */
+    const switchPresetsSubTab = (tab) => {
+      state.presetsSubTab = tab;
+      const isComm = tab === "community";
+      document.getElementById("btn-tab-local")?.classList.toggle("active", !isComm);
+      document.getElementById("btn-tab-local")?.setAttribute("aria-selected", String(!isComm));
+      document.getElementById("btn-tab-community")?.classList.toggle("active", isComm);
+      document.getElementById("btn-tab-community")?.setAttribute("aria-selected", String(isComm));
+      document.getElementById("local-presets-panel")?.classList.toggle("hidden", isComm);
+      document.getElementById("community-presets-panel")?.classList.toggle("hidden", !isComm);
+      if (isComm) {
+        if (!state.community.loaded && !state.community.loading) loadCommunityPresets(1);
+        else renderCommunityList();
+      } else {
+        renderPresets();
+      }
+    };
+    document.getElementById("btn-tab-local")?.addEventListener("click", () => switchPresetsSubTab("local"));
+    document.getElementById("btn-tab-community")?.addEventListener("click", () => switchPresetsSubTab("community"));
+
+    let localSearchTimer = null;
+    document.getElementById("local-preset-search")?.addEventListener("input", (e) => {
+      state.localFilter = e.target.value;
+      clearTimeout(localSearchTimer);
+      localSearchTimer = setTimeout(renderPresets, 200);
+    });
+
+    let commSearchTimer = null;
+    const commInput = document.getElementById("community-search");
+    commInput?.addEventListener("input", (e) => {
+      state.community.query = e.target.value;
+      clearTimeout(commSearchTimer);
+      commSearchTimer = setTimeout(() => loadCommunityPresets(1), 350);
+    });
+    document.getElementById("btn-community-search")?.addEventListener("click", () => {
+      state.community.query = commInput?.value || "";
+      loadCommunityPresets(1);
+    });
+    document.getElementById("community-sort")?.addEventListener("change", (e) => {
+      state.community.sort = e.target.value;
+      loadCommunityPresets(1);
+    });
+    document.getElementById("btn-comm-prev")?.addEventListener("click", () => loadCommunityPresets(state.community.page - 1));
+    document.getElementById("btn-comm-next")?.addEventListener("click", () => loadCommunityPresets(state.community.page + 1));
+
+    /* Modo 100% Offline */
+    const syncOfflineUi = () => {
+      const btn = document.getElementById("btn-offline-mode");
+      const lbl = document.getElementById("offline-mode-lbl");
+      if (btn) {
+        btn.classList.toggle("on", state.offlineOnly);
+        btn.setAttribute("aria-checked", String(state.offlineOnly));
+      }
+      if (lbl) lbl.textContent = state.offlineOnly ? "ON" : "OFF";
+    };
+    syncOfflineUi();
+    document.getElementById("btn-offline-mode")?.addEventListener("click", () => {
+      state.offlineOnly = !state.offlineOnly;
+      localStorage.setItem("cb_android_offline_only", state.offlineOnly ? "1" : "0");
+      syncOfflineUi();
+      if (state.presetsSubTab === "community") renderCommunityList();
+      toast(state.offlineOnly ? "Modo 100% Offline ativado." : "Modo Online liberado.");
+    });
+
+    /* Modal de Confirmação */
+    const closeConfirm = () => {
+      document.getElementById("confirm-modal")?.classList.add("hidden");
+      _confirmCb = null;
+    };
+    document.getElementById("btn-confirm-cancel")?.addEventListener("click", closeConfirm);
+    document.getElementById("btn-confirm-ok")?.addEventListener("click", () => {
+      const fn = _confirmCb;
+      closeConfirm();
+      if (fn) fn();
+    });
+
     window.addEventListener("android-usb-changed", () => refreshUsbStatus(true));
 
     renderPedal();
     renderPresets();
     loadCatalogPresets();
     refreshUsbStatus(true);
-    setInterval(() => refreshUsbStatus(false), 3000);
+    setInterval(() => { if (!document.hidden) refreshUsbStatus(false); }, 3000);
   });
 })();

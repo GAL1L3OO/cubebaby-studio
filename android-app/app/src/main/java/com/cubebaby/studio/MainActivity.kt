@@ -345,5 +345,10 @@ class MainActivity : AppCompatActivity() {
             }
             return JSONObject().put("ok", allOk).toString()
         }
+
+        @JavascriptInterface
+        fun searchCommunityPresetsJson(query: String, sort: String, page: Int, limit: Int): String {
+            return CommunityPresetsClient.searchJson(query, sort, page, limit)
+        }
     }
 }
