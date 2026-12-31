@@ -3508,6 +3508,148 @@ textarea:focus-visible,
   margin-top: auto;
 }
 
+/* ==================== AGENTE IA & PEDAIS ADDON ==================== */
+.agent-chat-log {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: #101113;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.agent-msg {
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.agent-msg.user {
+  align-self: flex-end;
+  max-width: 82%;
+  background: rgba(217, 149, 61, 0.16);
+  border: 1px solid rgba(217, 149, 61, 0.45);
+  color: var(--text-primary);
+}
+
+.agent-msg.assistant {
+  align-self: flex-start;
+  max-width: 92%;
+  background: #1C1F25;
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.addon-catalog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.addon-catalog-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-amber);
+  letter-spacing: 0.08em;
+}
+
+.addon-chain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 12px;
+}
+
+.addon-stomp {
+  background: #17191E;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 120ms ease, opacity 120ms ease;
+}
+
+.addon-stomp.active {
+  border-color: var(--accent-amber);
+}
+
+.addon-stomp.bypassed {
+  opacity: 0.62;
+}
+
+.addon-stomp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.addon-stomp-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-transform: uppercase;
+}
+
+.addon-stomp-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4B515B;
+}
+
+.addon-stomp.active .addon-stomp-led {
+  background: #79BA96;
+  box-shadow: 0 0 8px rgba(121, 186, 150, 0.8);
+}
+
+.addon-param-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.addon-param-row header {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+
+.addon-param-row strong {
+  color: var(--text-primary);
+}
+
+.addon-param-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent-amber);
+}
+
+.addon-stomp-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

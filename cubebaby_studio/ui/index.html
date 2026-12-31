@@ -39,6 +39,17 @@
           <span class="nav-label">Pedal</span>
         </button>
 
+        <button class="nav-item tab-btn" data-tab="agent" data-workspace-title="Agente IA &amp; Guitarra" data-workspace-sub="Engenheiro de Timbres • Busca na Comunidade • Perfil da Guitarra" title="Agente IA &amp; Guitarra">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5l2.2 4.8 5.3.7-3.8 3.7.9 5.3L10 14.5 5.4 17l.9-5.3-3.8-3.7 5.3-.7L10 2.5z"/></svg>
+          <span class="nav-label">Agente IA</span>
+        </button>
+
+        <button class="nav-item tab-btn" data-tab="addons" data-workspace-title="Pedais Addon (FX)" data-workspace-sub="Pedalboard Modular Web Audio • Roda ao Vivo no Monitor do PC" title="Pedais Addon (FX)">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="6" height="12" rx="1.5"/><rect x="11.5" y="4" width="6" height="12" rx="1.5"/><path d="M8.5 10h3"/></svg>
+          <span class="nav-label">Pedais Addon</span>
+          <span id="addon-count-badge" class="badge">0</span>
+        </button>
+
         <button class="nav-item tab-btn" data-tab="tuner" data-workspace-title="Palco & Afinador" data-workspace-sub="Afinador Cromático de Precisão • Floorboard ao Vivo" title="Palco & Afinador">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14a7 7 0 0 1 14 0"/><path d="M10 14l3-6"/><circle cx="10" cy="14" r="1.5"/></svg>
           <span class="nav-label">Palco &amp; Afinador</span>
@@ -584,6 +595,130 @@
       </section>
     </section>
 
+    <!-- ==================== TAB: AGENTE IA & GUITARRA ==================== -->
+    <section id="tab-agent" class="tab-panel">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>MINHA GUITARRA — COMPENSAÇÃO AUTOMÁTICA DE TIMBRE</h2>
+            <span class="hint">O agente ajusta ganho, tone, preamp e sugere a posição ideal da chave seletora para o seu instrumento</span>
+          </div>
+          <span id="agent-guitar-badge" class="mono-tag">Tagima TG-540 HSS</span>
+        </div>
+        <div class="guitar-context-bar" style="grid-template-columns: 1.4fr 1.1fr 0.8fr; align-items:end;">
+          <label>
+            Modelo da Guitarra
+            <select id="agent-guitar-model">
+              <option value="Tagima TG-540 Stratocaster (HSS: 1 HB + 2 SC)" selected>Tagima TG-540 Stratocaster (HSS: 1 HB + 2 SC)</option>
+              <option value="Stratocaster SSS (3 Single Coils)">Stratocaster SSS (3 Single Coils)</option>
+              <option value="Les Paul / SG (HH: 2 Humbuckers)">Les Paul / SG (HH: 2 Humbuckers)</option>
+              <option value="Telecaster (SS: 2 Single Coils)">Telecaster (SS: 2 Single Coils)</option>
+              <option value="Superstrat / Metal (Humbuckers Ativos)">Superstrat / Metal (Humbuckers Ativos)</option>
+              <option value="Semi-Acústica / P90">Semi-Acústica / P90</option>
+            </select>
+          </label>
+          <label>
+            Posição da Chave Seletora
+            <select id="agent-pickup-pos">
+              <option value="humbucker|bridge">Pos 1 · Ponte (Humbucker — rock/metal/solo)</option>
+              <option value="single_coil|bridge_middle">Pos 2 · Ponte + Meio (Split / Quack)</option>
+              <option value="single_coil|middle">Pos 3 · Meio (Single Coil equilibrado)</option>
+              <option value="single_coil|neck_middle">Pos 4 · Braço + Meio (Clean / Worship / Funk)</option>
+              <option value="single_coil|neck">Pos 5 · Braço (Single Coil — Blues / Clean quente)</option>
+            </select>
+          </label>
+          <label>
+            Afinação
+            <select id="agent-tuning">
+              <option value="E Standard">E Standard</option>
+              <option value="Eb Standard">Eb Standard (1/2 tom abaixo)</option>
+              <option value="Drop D">Drop D</option>
+              <option value="D Standard">D Standard</option>
+              <option value="Drop C">Drop C</option>
+            </select>
+          </label>
+        </div>
+        <div id="agent-guitar-tip" class="notice-box notice-info" style="margin-top:10px"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>AGENTE DE IA — REGULAGEM IDEAL &amp; BUSCA NA COMUNIDADE</h2>
+            <span class="hint">Descreva uma música, banda ou estilo: o agente cria a regulagem para sua guitarra E busca presets prontos no cube-baby-presets.vercel.app</span>
+          </div>
+        </div>
+        <form id="agent-generate-form" class="t3k-search-row">
+          <input id="agent-query-input" type="search" placeholder="Ex.: Metallica Master of Puppets, Worship Clean, Blues John Mayer, Slash November Rain..." required />
+          <button id="btn-agent-generate" type="submit" class="btn btn-primary btn-sm" style="height:36px">Gerar Timbre + Buscar Presets</button>
+        </form>
+        <div class="t3k-chips">
+          <button type="button" class="t3k-chip" data-agent-prompt="Clean Worship cristalino com delay e reverb">Clean Worship</button>
+          <button type="button" class="t3k-chip" data-agent-prompt="Blues John Mayer Stratocaster braço">Blues Strat</button>
+          <button type="button" class="t3k-chip" data-agent-prompt="Rock Clássico AC/DC Marshall crunch">Rock Clássico</button>
+          <button type="button" class="t3k-chip" data-agent-prompt="Guns N Roses Slash solo sustain">Slash Solo</button>
+          <button type="button" class="t3k-chip" data-agent-prompt="Metallica Master of Puppets high gain">Metallica Metal</button>
+          <button type="button" class="t3k-chip" data-agent-prompt="Pink Floyd Comfortably Numb solo">Pink Floyd</button>
+        </div>
+
+        <div id="agent-result-box" style="margin-top:14px">
+          <div class="engineer-output empty-state">Digite qualquer música, artista ou estilo acima. O Agente IA calcula os 10 knobs ideais para a sua <strong>Tagima TG-540 HSS</strong> e também busca presets reais da comunidade para aplicar na Cube Baby com 1 clique.</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>CHAT RÁPIDO COM O ENGENHEIRO DE TIMBRE</h2>
+            <span class="hint">Peça ajustes finos no timbre atual (ex.: "deixa menos agudo no meu single coil" ou "mais sustain para solo")</span>
+          </div>
+        </div>
+        <div id="agent-chat-log" class="agent-chat-log"></div>
+        <form id="agent-chat-form" class="t3k-search-row" style="margin-top:10px">
+          <input id="agent-chat-input" type="text" placeholder="Pergunte ao engenheiro de timbre ou peça um ajuste no pedal atual..." required />
+          <button type="submit" class="btn btn-primary btn-sm" style="height:36px">Enviar</button>
+        </form>
+      </section>
+    </section>
+
+    <!-- ==================== TAB: PEDAIS ADDON (FX RACK NO PC) ==================== -->
+    <section id="tab-addons" class="tab-panel">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>PEDAIS ADDON — PEDALBOARD MODULAR AO VIVO NO MONITOR</h2>
+            <span class="hint">Adicione efeitos extras (Noise Gate, Compressor, Overdrive, Boost, EQ, Chorus, Delay, Reverb) rodando em tempo real no PC junto com a Cube Baby</span>
+          </div>
+          <div class="chain-actions">
+            <button id="btn-addon-export" type="button" class="btn btn-ghost btn-sm">Exportar Addon (.json)</button>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Importar Addon (.json)
+              <input id="input-addon-import" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button id="btn-addon-clear" type="button" class="btn btn-danger btn-sm">Limpar Cadeia</button>
+          </div>
+        </div>
+
+        <div class="addon-catalog-bar">
+          <span class="addon-catalog-label">+ ADICIONAR PEDAL:</span>
+          <button type="button" class="t3k-chip" data-add-pedal="gate">+ Noise Gate</button>
+          <button type="button" class="t3k-chip" data-add-pedal="compressor">+ Compressor</button>
+          <button type="button" class="t3k-chip" data-add-pedal="overdrive">+ Tube Overdrive</button>
+          <button type="button" class="t3k-chip" data-add-pedal="boost">+ Clean Boost</button>
+          <button type="button" class="t3k-chip" data-add-pedal="eq3">+ EQ 3-Bandas</button>
+          <button type="button" class="t3k-chip" data-add-pedal="chorus">+ Chorus</button>
+          <button type="button" class="t3k-chip" data-add-pedal="delay">+ Delay Stereo</button>
+          <button type="button" class="t3k-chip" data-add-pedal="reverb">+ Reverb Hall</button>
+        </div>
+
+        <div class="notice-box notice-info" style="margin-top:10px">
+          Os pedais addon processam o áudio USB da Cube Baby em tempo real e enviam para o alto-falante do monitor/fone pela barra <strong>Ouvir no PC / Monitor</strong> no topo. Se estiver desligada, clique em <strong>Ouvir no PC / Monitor</strong> para escutar os efeitos.
+        </div>
+
+        <div id="addon-chain-grid" class="addon-chain-grid" style="margin-top:14px"></div>
+      </section>
+    </section>
+
 
     <!-- ==================== TAB 5: BIBLIOTECA & USB ==================== -->
     <section id="tab-library" class="tab-panel">
@@ -596,18 +731,54 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <h2>BIBLIOTECA ONLINE &amp; COMPARTILHAMENTO DE PRESETS</h2>
-            <span class="hint">Poste suas configurações no GitHub Gist público, gere códigos CB1:... para WhatsApp/Discord ou importe presets da comunidade</span>
+            <h2>BIBLIOTECA DA COMUNIDADE (CUBE-BABY-PRESETS.VERCEL.APP)</h2>
+            <span class="hint">Pesquise centenas de presets reais da comunidade, aplique direto na Cube Baby ou baixe para usar offline sem sair do app</span>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="https://cube-baby-presets.vercel.app/pt/presets" target="_blank" rel="noopener" style="text-decoration:none">Site Original ↗</a>
+        </div>
+
+        <form id="comm-site-form" class="guitar-context-bar" style="grid-template-columns: 1.8fr 0.7fr auto; align-items:end;">
+          <label>
+            Pesquisar preset da comunidade (banda, estilo, guitarra, efeito...)
+            <input id="comm-site-search" type="search" placeholder="Ex.: worship, metallica, stratocaster, solo, clean, blues..." />
+          </label>
+          <label>
+            Ordenar por
+            <select id="comm-site-sort">
+              <option value="popular">Mais votados</option>
+              <option value="recent">Mais recentes</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm" style="height:36px">Buscar Presets</button>
+        </form>
+
+        <div class="comm-site-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin:10px 0;gap:10px;flex-wrap:wrap;">
+          <span id="comm-site-status" class="mono-tag">Pronto para pesquisar</span>
+          <div class="chain-actions">
+            <button id="btn-comm-prev" type="button" class="btn btn-ghost btn-sm" disabled>← Anterior</button>
+            <span id="comm-site-page" class="mono-tag">Página 1</span>
+            <button id="btn-comm-next" type="button" class="btn btn-ghost btn-sm" disabled>Próxima →</button>
+          </div>
+        </div>
+
+        <div id="comm-site-grid" class="t3k-results-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>COMPARTILHAMENTO POR CÓDIGO CB1 / GIST</h2>
+            <span class="hint">Gere códigos CB1:... para WhatsApp/Discord ou importe um link de GitHub Gist</span>
           </div>
           <button id="btn-open-community-cfg" class="btn btn-ghost btn-sm">Configurar Conta (GitHub Token)</button>
         </div>
 
         <div class="guitar-context-bar" style="grid-template-columns: 1.5fr auto auto; align-items:end;">
           <label>
-            Importar da Comunidade (cole um código CB1:..., link de GitHub Gist ou URL JSON)
+            Importar código CB1:..., link de GitHub Gist ou URL JSON
             <input id="community-fetch-input" type="text" placeholder="Ex.: CB1:eyJ2Ijox... ou https://gist.github.com/..." />
           </label>
-          <button id="btn-community-fetch" class="btn btn-primary btn-sm" style="height:36px">Importar Preset Online</button>
+          <button id="btn-community-fetch" class="btn btn-primary btn-sm" style="height:36px">Importar Código</button>
           <button id="btn-share-current-code" class="btn btn-ghost btn-sm" style="height:36px">Gerar Código CB1 do Pedal Atual</button>
         </div>
 
@@ -923,5 +1094,6 @@
 
   <div id="toast" class="toast hidden"></div>
   <script src="/app.js"></script>
+  <script src="/extensions.js"></script>
 </body>
 </html>

@@ -2032,18 +2032,22 @@ async function createMonitorSink(stream, sinkId, attachAnalyser = false) {
   const source = ctx.createMediaStreamSource(stream);
   const gainNode = ctx.createGain();
   gainNode.gain.value = getMonitorGainValue();
+  const preIrNode = typeof window.attachAddonChainToSink === "function"
+    ? window.attachAddonChainToSink(ctx, source)
+    : source;
+
   if (liveMonitor.activeIrRaw) {
     try {
       const irBuf = await ctx.decodeAudioData(liveMonitor.activeIrRaw.slice(0));
       const convolver = ctx.createConvolver();
       convolver.buffer = irBuf;
-      source.connect(convolver);
+      preIrNode.connect(convolver);
       convolver.connect(gainNode);
     } catch (_) {
-      source.connect(gainNode);
+      preIrNode.connect(gainNode);
     }
   } else {
-    source.connect(gainNode);
+    preIrNode.connect(gainNode);
   }
 
   let analyser = null;

@@ -27,6 +27,7 @@ from cubebaby_studio.engine import (
     seed_default_presets,
     translate_nam_to_cubebaby,
 )
+from cubebaby_studio.engine.community_presets import search_community_presets
 from cubebaby_studio.hardware import (
     CubeBabyPatch,
     FILTER_IR_PRESETS,
@@ -236,6 +237,26 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "IR não encontrado."})
                 return
             self._send_json(HTTPStatus.OK, {"deleted": True, "id": ir_id})
+            return
+
+        if path == "/api/community/site/presets":
+            qs = urllib.parse.parse_qs(parsed.query)
+            q = (qs.get("q", [""])[0] or "").strip()
+            sort = (qs.get("sort", ["popular"])[0] or "popular").strip()
+            model_id = (qs.get("model_id", ["cube-baby"])[0] or "cube-baby").strip()
+            try:
+                page = int(qs.get("page", ["1"])[0] or 1)
+            except ValueError:
+                page = 1
+            try:
+                limit = int(qs.get("limit", ["24"])[0] or 24)
+            except ValueError:
+                limit = 24
+            try:
+                res = search_community_presets(query=q, sort=sort, page=page, limit=limit, model_id=model_id)
+                self._send_json(HTTPStatus.OK, res)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc), "presets": []})
             return
 
         if path.startswith("/api/presets/"):
@@ -534,6 +555,36 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
 
+        if path == "/api/community/site/download":
+            try:
+                patch_data = body.get("patch")
+                if not isinstance(patch_data, dict):
+                    raise ValueError("Patch inválido para salvar na biblioteca.")
+                name = str(body.get("name") or "Preset Comunidade").strip()
+                author = str(body.get("author") or "cube-baby-presets").strip()
+                desc = str(body.get("description") or "").strip()
+                tone_type = str(body.get("tone_type") or "overdrive").strip()
+                notes_parts = [f"Baixado de cube-baby-presets.vercel.app (autor: {author})"]
+                if desc:
+                    notes_parts.append(desc)
+                custom_ir = body.get("custom_ir")
+                if isinstance(custom_ir, dict) and custom_ir.get("url"):
+                    notes_parts.append(f"IR sugerido pelo autor: {custom_ir['url']}")
+                created = self.server.store.create_preset(
+                    {
+                        "song_name": name,
+                        "artist": author,
+                        "section": "Comunidade",
+                        "tone_type": tone_type,
+                        "notes": " • ".join(notes_parts),
+                        "patch": patch_data,
+                    }
+                )
+                self._send_json(HTTPStatus.CREATED, {"preset": created})
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
         if path == "/api/engineer/generate":
             query = str(body.get("query") or "").strip()
             if not query:
@@ -541,6 +592,7 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 return
             guitar_context = body.get("guitar_context")
             mode = str(body.get("mode") or "auto")
+            include_community = body.get("include_community", True)
             try:
                 result = self.server.ai_client.generate_with_fallback(
                     user_query=query,
@@ -548,6 +600,12 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                     mode=mode,
                     offline_engine=self.server.tone_engine,
                 )
+                if include_community and isinstance(result, dict):
+                    try:
+                        comm = search_community_presets(query=query, sort="popular", page=1, limit=6, timeout=6)
+                        result["community_matches"] = comm.get("presets", [])
+                    except Exception:
+                        result["community_matches"] = []
                 self._send_json(HTTPStatus.OK, result)
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
