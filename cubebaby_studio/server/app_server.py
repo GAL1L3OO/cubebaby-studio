@@ -247,6 +247,26 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, get_hardware_manifest())
             return
 
+        if path == "/api/setlists":
+            self._send_json(HTTPStatus.OK, {"setlists": self.server.store.list_setlists()})
+            return
+
+        if path.startswith("/api/setlists/") and path.endswith("/export"):
+            sid = path.removeprefix("/api/setlists/").removesuffix("/export").strip("/")
+            bank = self.server.store.export_cbbank(sid)
+            if not bank:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Setlist não encontrado."})
+                return
+            fname = sanitize_content_disposition_filename(f"{bank.get('name', 'cubebaby-bank')}.cbbank", "cubebaby-bank.cbbank")
+            raw = json.dumps(bank, ensure_ascii=False, indent=2).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+
         if path == "/api/pedalboard/blocks":
             self._send_json(HTTPStatus.OK, get_pedalboard_catalog())
             return
@@ -508,6 +528,22 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/system/update-apply":
             res = download_and_apply_update(asset_url=body.get("asset_url"))
             self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY, res)
+            return
+
+        if path == "/api/setlists":
+            try:
+                created = self.server.store.create_setlist(body)
+                self._send_json(HTTPStatus.CREATED, created)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/setlists/import":
+            try:
+                created = self.server.store.import_cbbank(body)
+                self._send_json(HTTPStatus.CREATED, created)
+            except Exception as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
 
         if path == "/api/ai/chat":
@@ -856,6 +892,14 @@ class CubeBabyRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Preset não encontrado."})
                 return
             self._send_json(HTTPStatus.OK, {"deleted": True, "id": preset_id})
+            return
+
+        if path.startswith("/api/setlists/"):
+            sid = path.removeprefix("/api/setlists/").strip("/")
+            if not self.server.store.delete_setlist(sid):
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Setlist não encontrado."})
+                return
+            self._send_json(HTTPStatus.OK, {"deleted": True, "id": sid})
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint não encontrado."})

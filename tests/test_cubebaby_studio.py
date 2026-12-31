@@ -591,6 +591,27 @@ class TestSecurityAndOptimizations(unittest.TestCase):
         with self.assertRaises(ValueError):
             _validate_github_download_url("https://" + "untrusted.invalid/app.exe")
 
+    def test_setlists_and_cbbank_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = PresetStore(Path(tmp) / "setlists.db")
+            slots = {
+                "A": {"type_slot": 1, "gain": 20, "tone": 60, "reverb": 35, "ir_cab_slot": 2},
+                "B": {"type_slot": 5, "gain": 65, "tone": 55, "reverb": 25, "ir_cab_slot": 3},
+                "C": {"type_slot": 9, "gain": 90, "tone": 70, "delay_mix": 35, "ir_cab_slot": 9},
+            }
+            created = store.create_setlist({"name": "Show Rock", "description": "Clean/Crunch/Solo", "slots": slots})
+            self.assertEqual(created["name"], "Show Rock")
+            self.assertEqual(created["slots"]["C"]["type_slot"], 9)
+            self.assertEqual(len(store.list_setlists()), 1)
+
+            bank = store.export_cbbank(created["id"])
+            assert bank is not None
+            self.assertEqual(bank["format"], "cubebaby-studio-bank")
+            imported = store.import_cbbank(bank)
+            self.assertEqual(len(store.list_setlists()), 2)
+            self.assertTrue(store.delete_setlist(imported["id"]))
+            self.assertEqual(len(store.list_setlists()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

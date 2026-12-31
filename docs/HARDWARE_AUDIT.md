@@ -67,8 +67,16 @@ O Cube Baby **não possui**:
 - Reordenação de blocos da cadeia de sinal
 - Controle MIDI oficial ou Bluetooth MIDI (Bluetooth é apenas reprodução de áudio)
 
-## 5. Comunicação USB e Formatos de Preset
+## 5. Comunicação USB-MIDI SysEx Real e Formatos de Preset
 
-- A edição via USB e importação de IRs de terceiros é feita oficialmente pelo software **M-VAVE CubeSuite**.
-- A fabricante não publica especificação oficial aberta de protocolo USB/MIDI ou formato público de arquivo de preset.
-- Por decisão de engenharia (zero protocolos fictícios), o **CubeBaby Studio** não inventa comandos MIDI/SysEx nem promete sincronização USB direta não oficial: todos os presets são armazenados localmente em SQLite/JSON aberto e convertidos em **instruções físicas exatas** (posições de relógio de `7h` a `5h`, acionamento de `LIVE` mode e salvamento nos slots `A`/`B`/`C`).
+- Embora a fabricante não publique documentação oficial aberta, o protocolo **USB-MIDI SysEx** usado pelo M-VAVE CubeSuite foi auditado e validado bit a bit contra capturas USBPcap reais (`tests/test_cubebaby_studio.py`).
+- **Enquadramento verificado:** `F0 00 32 <stream 7-bit empacotado com tag 0x01> F7` com checksum em complemento de 1 (`~sum & 0xFF`).
+- **Operações suportadas nativamente no Windows (WinMM persistente) e Android (USB-OTG):**
+  - **Leitura da Flash (48 bytes = Slots A, B, C):** comando `0x23` no endereço `0x05:0x00000000`.
+  - **Gravação da Flash (Read-Modify-Write ou Banco completo A+B+C):** comando `0x22` com verificação de `ACK` (`F0 00 32 01 08 00 00 00 00 7F 01 F7`) e leitura de confirmação.
+  - **Live Sync em RAM (tempo real):** comando `0x22` no endereço `0x05:0x80000000 + slot*16 + param_id` com sessão WinMM MIDI OUT persistente (`PersistentMidiOutSession`) e coalescing no frontend.
+- **Mapeamento exato dos Footswitches em SysEx:**
+  - `0x0A` = **Footswitch A** (Reverb + IR Cab)
+  - `0x0B` = **Footswitch B** (Mod + Delay)
+  - `0x0C` = **Footswitch C** (Preamp / Amp + Tone)
+- Além da sincronização direta via USB, todos os presets e **Setlists / Bancos de Show (A+B+C)** ficam salvos localmente em SQLite e podem ser exportados em JSON aberto ou backup de banco `.cbbank`.

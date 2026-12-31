@@ -11,6 +11,7 @@ Protocolo verificado bit a bit contra 639 pacotes de escrita RAM + pacotes de le
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import platform
 import time
@@ -201,12 +202,143 @@ def _exchange_sysex_windows(
 ) -> Dict[str, Any]:
     """Abre WinMM MIDI IN/OUT no Windows (serializado por lock), envia cada frame SysEx e coleta a resposta."""
     with MIDI_IO_LOCK:
+        # Fecha sessão OUT persistente antes de abrir sessão exclusiva IN+OUT (leitura/gravação Flash)
+        _PERSISTENT_MIDI_OUT.close_unlocked()
         return _exchange_sysex_windows_unlocked(
             frames_out=frames_out,
             in_port_id=in_port_id,
             out_port_id=out_port_id,
             timeout_per_frame=timeout_per_frame,
         )
+
+
+class _MIDIHDR_LIVE(ctypes.Structure):
+    _pack_ = 1
+    _fields_ = [
+        ("lpData", ctypes.c_void_p),
+        ("dwBufferLength", ctypes.c_uint32),
+        ("dwBytesRecorded", ctypes.c_uint32),
+        ("dwUser", ctypes.c_size_t),
+        ("dwFlags", ctypes.c_uint32),
+        ("lpNext", ctypes.c_void_p),
+        ("reserved", ctypes.c_size_t),
+        ("dwOffset", ctypes.c_uint32),
+        ("dwReserved", ctypes.c_size_t * 8),
+    ]
+
+
+class PersistentMidiOutSession:
+    """Mantém o handle WinMM MIDI OUT aberto para envios em tempo real (<5 ms por knob).
+
+    Reconecta automaticamente se a porta mudar ou se a Cube Baby for desconectada e reconectada.
+    Todas as chamadas devem ocorrer sob `MIDI_IO_LOCK`.
+    """
+
+    def __init__(self) -> None:
+        self._h_out: Optional[ctypes.c_void_p] = None
+        self._port_id: Optional[int] = None
+        self._winmm: Any = None
+
+    def _ensure_winmm(self) -> Any:
+        if self._winmm is None:
+            winmm = ctypes.windll.winmm  # type: ignore[attr-defined]
+            winmm.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32]
+            winmm.midiOutOpen.restype = ctypes.c_uint32
+            winmm.midiOutPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MIDIHDR_LIVE), ctypes.c_uint32]
+            winmm.midiOutLongMsg.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MIDIHDR_LIVE), ctypes.c_uint32]
+            winmm.midiOutUnprepareHeader.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MIDIHDR_LIVE), ctypes.c_uint32]
+            winmm.midiOutClose.argtypes = [ctypes.c_void_p]
+            self._winmm = winmm
+        return self._winmm
+
+    def close_unlocked(self) -> None:
+        if self._h_out is not None and self._h_out.value:
+            try:
+                winmm = self._ensure_winmm()
+                winmm.midiOutClose(self._h_out)
+            except Exception:
+                pass
+        self._h_out = None
+        self._port_id = None
+
+    def close(self) -> None:
+        with MIDI_IO_LOCK:
+            self.close_unlocked()
+
+    def _resolve_out_port(self, requested_out_id: Optional[int]) -> Tuple[Optional[int], Optional[str]]:
+        if requested_out_id is not None:
+            return int(requested_out_id), None
+        if self._h_out is not None and self._h_out.value and self._port_id is not None:
+            return self._port_id, None
+        ports = list_midi_ports()
+        if not ports.get("supported"):
+            return None, str(ports.get("reason") or "WinMM indisponível.")
+        cid = ports.get("recommended_out_id")
+        if cid is None:
+            return None, "Porta MIDI OUT da Cube Baby não encontrada. Conecte a pedaleira ligada e feche o CubeSuite."
+        return int(cid), None
+
+    def _open_unlocked(self, port_id: int) -> Optional[str]:
+        if self._h_out is not None and self._h_out.value and self._port_id == port_id:
+            return None
+        self.close_unlocked()
+        winmm = self._ensure_winmm()
+        h_out = ctypes.c_void_p(0)
+        err = int(winmm.midiOutOpen(ctypes.byref(h_out), int(port_id), None, 0, 0))
+        if err != 0:
+            return f"Erro ao abrir MIDI OUT: {explain_winmm_error(err)}"
+        self._h_out = h_out
+        self._port_id = int(port_id)
+        return None
+
+    def send_frames(self, frames: List[bytes], out_port_id: Optional[int] = None) -> Dict[str, Any]:
+        if platform.system() != "Windows":
+            return {"ok": False, "error": "Envio USB-MIDI WinMM disponível apenas no Windows.", "sent": 0}
+        with MIDI_IO_LOCK:
+            for attempt in range(2):
+                cid_out, err_msg = self._resolve_out_port(out_port_id)
+                if cid_out is None:
+                    return {"ok": False, "error": err_msg or "Porta MIDI OUT indisponível.", "sent": 0}
+                open_err = self._open_unlocked(cid_out)
+                if open_err:
+                    self.close_unlocked()
+                    if attempt == 0 and out_port_id is None:
+                        continue
+                    return {"ok": False, "error": open_err, "sent": 0}
+                winmm = self._ensure_winmm()
+                sent_count = 0
+                failed_err = 0
+                for fr in frames:
+                    out_buf = ctypes.create_string_buffer(fr, len(fr))
+                    out_hdr = _MIDIHDR_LIVE()
+                    out_hdr.lpData = ctypes.addressof(out_buf)
+                    out_hdr.dwBufferLength = len(fr)
+                    winmm.midiOutPrepareHeader(self._h_out, ctypes.byref(out_hdr), ctypes.sizeof(_MIDIHDR_LIVE))
+                    try:
+                        failed_err = int(winmm.midiOutLongMsg(self._h_out, ctypes.byref(out_hdr), ctypes.sizeof(_MIDIHDR_LIVE)))
+                        if failed_err != 0:
+                            break
+                        sent_count += 1
+                    finally:
+                        winmm.midiOutUnprepareHeader(self._h_out, ctypes.byref(out_hdr), ctypes.sizeof(_MIDIHDR_LIVE))
+                    if len(frames) > 1:
+                        time.sleep(0.008)
+                if failed_err == 0:
+                    return {"ok": True, "sent": sent_count, "out_port_id": cid_out, "persistent": True}
+                # Se falhou (ex.: cabo desconectado/reconectado), fecha e tenta reabrir uma vez
+                self.close_unlocked()
+                if attempt == 1:
+                    return {"ok": False, "error": f"Erro ao enviar SysEx: {explain_winmm_error(failed_err)}", "sent": sent_count}
+            return {"ok": False, "error": "Falha ao enviar SysEx via sessão persistente.", "sent": 0}
+
+
+_PERSISTENT_MIDI_OUT = PersistentMidiOutSession()
+atexit.register(_PERSISTENT_MIDI_OUT.close)
+
+
+def close_persistent_midi_session() -> None:
+    """Fecha explicitamente o handle persistente WinMM MIDI OUT."""
+    _PERSISTENT_MIDI_OUT.close()
 
 
 def _exchange_sysex_windows_unlocked(
@@ -479,17 +611,16 @@ def send_live_param_to_hardware(
         return {"ok": False, "error": str(exc)}
 
     frame = build_write_ram_param_frame(SLOT_TO_INDEX[letter], pid, hw_val)
-    ex = _exchange_sysex_windows([frame], in_port_id=in_port_id, out_port_id=out_port_id, timeout_per_frame=0.4)
-    if not ex["ok"]:
-        return {"ok": False, "error": ex.get("error")}
-    ack_ok = bool(ex["responses"] and ex["responses"][0] == ACK_FRAME)
+    res = _PERSISTENT_MIDI_OUT.send_frames([frame], out_port_id=out_port_id)
+    if not res["ok"]:
+        return {"ok": False, "error": res.get("error")}
     return {
-        "ok": ack_ok,
+        "ok": True,
         "slot": letter,
         "knob": knob_name,
         "param_id": pid,
         "hw_value": hw_val,
-        "ack_received": ack_ok,
+        "persistent": True,
     }
 
 
@@ -499,7 +630,7 @@ def send_live_patch_to_hardware(
     in_port_id: Optional[int] = None,
     out_port_id: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Envia múltiplos controles de um patch em uma única sessão WinMM MIDI (evita 13 open/close)."""
+    """Envia múltiplos controles de um patch usando a sessão WinMM MIDI persistente."""
     letter = (slot_letter or "A").strip().upper()
     if letter not in SLOT_TO_INDEX:
         return {"ok": False, "error": "Slot inválido. Use A, B ou C."}
@@ -514,15 +645,14 @@ def send_live_patch_to_hardware(
         sent_knobs.append(knob_name)
     if not frames:
         return {"ok": True, "slot": letter, "sent": []}
-    ex = _exchange_sysex_windows(frames, in_port_id=in_port_id, out_port_id=out_port_id, timeout_per_frame=0.35)
-    if not ex["ok"]:
-        return {"ok": False, "slot": letter, "sent": [], "error": ex.get("error")}
-    acks = sum(1 for r in ex["responses"] if r == ACK_FRAME)
+    res = _PERSISTENT_MIDI_OUT.send_frames(frames, out_port_id=out_port_id)
+    if not res["ok"]:
+        return {"ok": False, "slot": letter, "sent": [], "error": res.get("error")}
     return {
-        "ok": acks > 0 or len(frames) == 0,
+        "ok": True,
         "slot": letter,
         "sent": sent_knobs,
-        "acks_received": acks,
+        "persistent": True,
     }
 
 

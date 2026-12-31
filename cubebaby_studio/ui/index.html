@@ -152,6 +152,8 @@
         <div class="mon-vu-wrap" title="Nível do sinal da guitarra chegando via USB">
           <div class="mon-vu-track"><div id="mon-vu-fill" class="mon-vu-fill"></div></div>
         </div>
+        <span id="mon-clip-badge" class="mon-metric-pill" title="Indicador de Clipping da entrada USB">OK</span>
+        <span id="mon-latency-badge" class="mon-metric-pill" title="Sample rate e latência real reportada pelo WebAudio">48 kHz</span>
         <span id="mon-ir-chip" class="mon-ir-chip hidden" title="IR ativo no monitoramento do PC">
           <span id="mon-ir-label">IR: nenhum</span>
           <button id="btn-mon-ir-clear" type="button" aria-label="Remover IR do monitor">×</button>
@@ -183,6 +185,8 @@
               <input type="checkbox" id="toggle-usb-live-sync" />
               <span>Ao Vivo (USB)</span>
             </label>
+            <button id="btn-ab-toggle" class="btn btn-ghost btn-sm" type="button" title="Comparar instantaneamente duas regulagens (A vs B) no pedal">Comp: A</button>
+            <button id="btn-ab-copy" class="btn btn-ghost btn-sm" type="button" title="Copiar a regulagem atual para o outro lado da comparação A/B">A→B</button>
             <button id="btn-read-usb-pedal" class="btn btn-ghost btn-sm" title="Lê os presets salvos na Cube Baby via USB-MIDI">Ler USB</button>
             <button id="btn-write-usb-pedal" class="btn btn-primary btn-sm" title="Grava o preset atual na Flash da Cube Baby via USB-MIDI">Salvar Flash</button>
             <button id="btn-save-current-pedal" class="btn btn-ghost btn-sm">Salvar Preset</button>
@@ -397,6 +401,21 @@
           <div id="t3k-results-box" class="t3k-results-box" style="margin-top:12px">
             <div class="engineer-output empty-state">Baixe qualquer pacote <code>.zip</code>, captura <code>.nam</code> ou gabinete <code>.wav</code> no <a href="https://www.tone3000.com/search" target="_blank" rel="noopener" style="color:var(--accent-amber)">TONE3000</a> e selecione acima: os <strong>IRs (.wav)</strong> já podem ser ouvidos ao vivo no alto-falante do monitor e os <strong>.nam</strong> são traduzidos na hora para o seu pedal Cube Baby.</div>
           </div>
+        </section>
+
+        <!-- Visualizador FFT de Resposta de Frequência de IR (.wav) -->
+        <section class="panel" style="margin-top:14px">
+          <div class="panel-header">
+            <div>
+              <h2>CURVA DE FREQUÊNCIA DO IR (.WAV) — ANALISADOR FFT</h2>
+              <span id="ir-fft-meta" class="hint">Selecione qualquer IR .wav para inspecionar graves, médios e agudos (60 Hz – 12 kHz)</span>
+            </div>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Analisar Arquivo .WAV
+              <input id="ir-fft-file-input" type="file" accept=".wav,audio/wav" hidden />
+            </label>
+          </div>
+          <canvas id="ir-fft-canvas" width="760" height="160" style="width:100%;height:160px;display:block;border-radius:8px;background:#101113;border:1px solid var(--border)"></canvas>
         </section>
 
         <section class="panel">
@@ -820,8 +839,40 @@
         </div>
         <div id="presets-grid" class="presets-grid"></div>
       </section>
+
+      <!-- Setlists / Bancos de Show (A + B + C) & Backup .cbbank -->
+      <section class="panel" style="margin-top:14px">
+        <div class="panel-header">
+          <div>
+            <h2>SETLISTS / BANCOS DE SHOW (A + B + C) &amp; BACKUP .CBBANK</h2>
+            <span class="hint">Salve combinações completas dos 3 slots da Cube Baby e troque o repertório inteiro da Flash em 1 clique</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="setlist-name-input" type="text" placeholder="Nome do Setlist (ex.: Show Rock)" style="max-width:220px" />
+            <button id="btn-save-setlist" type="button" class="btn btn-primary btn-sm">Salvar Banco A+B+C</button>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Importar .cbbank
+              <input id="input-import-cbbank" type="file" accept=".cbbank,.json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+        <div id="setlists-grid" class="presets-grid"></div>
+      </section>
           </div><!-- /sub-lib-presets -->
       <div id="sub-lib-hardware" class="subtab-panel">
+      <section class="panel" style="margin-bottom:14px">
+        <div class="panel-header">
+          <div>
+            <h2>MIDI LEARN — CONTROLADOR EXTERNO (EX.: M-VAVE CHOCOLATE)</h2>
+            <span id="midi-learn-status" class="hint">Conecte um pedal controlador USB-MIDI e clique em Aprender para mapear PC/CC ao vivo</span>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button id="btn-midi-learn-init" type="button" class="btn btn-primary btn-sm">Ativar Web MIDI</button>
+            <button id="btn-midi-learn-clear" type="button" class="btn btn-ghost btn-sm">Limpar Mapeamentos</button>
+          </div>
+        </div>
+        <div id="midi-learn-grid" class="presets-grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))"></div>
+      </section>
       <section class="panel usb-detect-panel">
         <div class="panel-header">
           <div>

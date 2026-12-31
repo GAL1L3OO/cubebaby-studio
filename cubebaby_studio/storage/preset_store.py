@@ -56,10 +56,25 @@ class PresetStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS setlists (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    slot_a_json TEXT NOT NULL,
+                    slot_b_json TEXT NOT NULL,
+                    slot_c_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
             # WAL: leituras não bloqueiam escritas (servidor multi-thread)
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_presets_updated ON presets(updated_at DESC)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_presets_tone ON presets(tone_type)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_setlists_updated ON setlists(updated_at DESC)")
 
     def _row_to_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
         patch = CubeBabyPatch.from_dict(json.loads(row["patch_json"])).to_dict()
@@ -247,3 +262,90 @@ class PresetStore:
         if not imported:
             raise ValueError("Nenhum preset válido encontrado para importação.")
         return imported
+
+    # ==================== SETLISTS / BANCOS DE SHOW (A + B + C) & .CBBANK ====================
+    def _setlist_row_to_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "description": row["description"],
+            "slots": {
+                "A": CubeBabyPatch.from_dict(json.loads(row["slot_a_json"])).to_dict(),
+                "B": CubeBabyPatch.from_dict(json.loads(row["slot_b_json"])).to_dict(),
+                "C": CubeBabyPatch.from_dict(json.loads(row["slot_c_json"])).to_dict(),
+            },
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def list_setlists(self) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM setlists ORDER BY updated_at DESC").fetchall()
+        return [self._setlist_row_to_dict(r) for r in rows]
+
+    def get_setlist(self, setlist_id: str) -> Optional[Dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM setlists WHERE id = ?", (setlist_id,)).fetchone()
+        return self._setlist_row_to_dict(row) if row else None
+
+    def create_setlist(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        sid = str(payload.get("id") or uuid.uuid4().hex[:12])
+        name = str(payload.get("name") or "Setlist Sem Nome").strip()[:120]
+        desc = str(payload.get("description") or "").strip()[:400]
+        raw_slots = payload.get("slots") or {}
+        slot_a = CubeBabyPatch.from_dict(raw_slots.get("A") or {}).validate().to_dict()
+        slot_b = CubeBabyPatch.from_dict(raw_slots.get("B") or {}).validate().to_dict()
+        slot_c = CubeBabyPatch.from_dict(raw_slots.get("C") or {}).validate().to_dict()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO setlists (id, name, description, slot_a_json, slot_b_json, slot_c_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    sid,
+                    name,
+                    desc,
+                    json.dumps(slot_a, ensure_ascii=False),
+                    json.dumps(slot_b, ensure_ascii=False),
+                    json.dumps(slot_c, ensure_ascii=False),
+                    now,
+                    now,
+                ),
+            )
+        created = self.get_setlist(sid)
+        assert created is not None
+        return created
+
+    def delete_setlist(self, setlist_id: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM setlists WHERE id = ?", (setlist_id,))
+            return cur.rowcount > 0
+
+    def export_cbbank(self, setlist_id: str) -> Optional[Dict[str, Any]]:
+        st = self.get_setlist(setlist_id)
+        if not st:
+            return None
+        return {
+            "format": "cubebaby-studio-bank",
+            "schema_version": 1,
+            "hardware_target": "M-VAVE / Cuvave Cube Baby (Guitar)",
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "name": st["name"],
+            "description": st["description"],
+            "slots": st["slots"],
+        }
+
+    def import_cbbank(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(payload, dict) or not isinstance(payload.get("slots"), dict):
+            raise ValueError("Arquivo .cbbank inválido: campo 'slots' (A, B, C) ausente.")
+        slots = payload["slots"]
+        for k in ("A", "B", "C"):
+            if k not in slots or not isinstance(slots[k], dict):
+                raise ValueError(f"Arquivo .cbbank incompleto: slot {k} ausente.")
+        return self.create_setlist({
+            "name": payload.get("name") or "Banco Importado (.cbbank)",
+            "description": payload.get("description") or "Importado via backup .cbbank",
+            "slots": slots,
+        })

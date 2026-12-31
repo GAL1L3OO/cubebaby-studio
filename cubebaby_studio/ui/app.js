@@ -663,34 +663,63 @@ let lastMidiDiagnosticText = "";
 
 
 
+/* Coalescing + throttle (35 ms) por knob: evita fila HTTP e garante sempre o último valor */
+const _livePending = {};
+const _liveLastSent = {};
 const _liveTimers = {};
+const _liveInFlight = {};
+
+async function _flushLiveParam(knobName) {
+  if (!state.usbLiveSync) return;
+  if (!(knobName in _livePending)) return;
+  if (_liveInFlight[knobName]) return;
+  const value = _livePending[knobName];
+  delete _livePending[knobName];
+  _liveLastSent[knobName] = performance.now();
+  _liveInFlight[knobName] = true;
+  try {
+    const inVal = document.getElementById("midi-in-select")?.value ?? "";
+    const outVal = document.getElementById("midi-out-select")?.value ?? "";
+    const res = await fetch("/api/hardware/midi/live-param", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slot: state.targetSlot || "A",
+        knob: knobName,
+        value,
+        in_port_id: inVal === "" ? null : Number(inVal),
+        out_port_id: outVal === "" ? null : Number(outVal),
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      state.usbLiveSync = false;
+      const cb = document.getElementById("toggle-usb-live-sync");
+      if (cb) cb.checked = false;
+      showToast(`USB Live Sync pausado: ${data.error || "sem resposta"}`);
+    }
+  } catch (_) {
+  } finally {
+    _liveInFlight[knobName] = false;
+    if (knobName in _livePending && state.usbLiveSync) {
+      _liveTimers[knobName] = setTimeout(() => _flushLiveParam(knobName), 32);
+    }
+  }
+}
+
 function pushLiveParamIfEnabled(knobName, value) {
   if (!state.usbLiveSync) return;
-  clearTimeout(_liveTimers[knobName]);
-  _liveTimers[knobName] = setTimeout(async () => {
-    try {
-      const inVal = document.getElementById("midi-in-select")?.value ?? "";
-      const outVal = document.getElementById("midi-out-select")?.value ?? "";
-      const res = await fetch("/api/hardware/midi/live-param", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slot: state.targetSlot || "A",
-          knob: knobName,
-          value,
-          in_port_id: inVal === "" ? null : Number(inVal),
-          out_port_id: outVal === "" ? null : Number(outVal),
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        state.usbLiveSync = false;
-        const cb = document.getElementById("toggle-usb-live-sync");
-        if (cb) cb.checked = false;
-        showToast(`USB Live Sync pausado: ${data.error || "sem resposta"}`);
-      }
-    } catch (_) {}
-  }, 55);
+  _livePending[knobName] = value;
+  const elapsed = performance.now() - (_liveLastSent[knobName] || 0);
+  if (elapsed >= 35 && !_liveInFlight[knobName]) {
+    clearTimeout(_liveTimers[knobName]);
+    _flushLiveParam(knobName);
+  } else if (!_liveTimers[knobName]) {
+    _liveTimers[knobName] = setTimeout(() => {
+      _liveTimers[knobName] = null;
+      _flushLiveParam(knobName);
+    }, Math.max(12, 35 - elapsed));
+  }
 }
 
 /* ==================== CUSTOM PEDALBOARD BUILDER & BANK A/B/C ==================== */
@@ -2166,7 +2195,13 @@ function updateMonitorVolume() {
 
 async function createMonitorSink(stream, sinkId, attachAnalyser = false) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AudioCtx({ latencyHint: "interactive" });
+  let ctx;
+  try {
+    // Casa com os 48 kHz nativos da Cube Baby para evitar resampling no Windows
+    ctx = new AudioCtx({ latencyHint: "interactive", sampleRate: 48000 });
+  } catch (_) {
+    ctx = new AudioCtx({ latencyHint: "interactive" });
+  }
   const source = ctx.createMediaStreamSource(stream);
   const gainNode = ctx.createGain();
   gainNode.gain.value = getMonitorGainValue();
@@ -2246,17 +2281,47 @@ function updateMonitorUiState(active) {
   }
   if (pillText) pillText.textContent = active ? "Som PC: ON" : "Som PC: OFF";
   if (!active && vu) vu.style.width = "0%";
+  const latBadge = document.getElementById("mon-latency-badge");
+  const clipBadge = document.getElementById("mon-clip-badge");
+  if (!active) {
+    if (latBadge) { latBadge.textContent = "48 kHz"; latBadge.classList.remove("warn"); }
+    if (clipBadge) { clipBadge.textContent = "OK"; clipBadge.classList.remove("clipping"); }
+  } else if (latBadge && liveMonitor.sinks[0]?.ctx) {
+    const c = liveMonitor.sinks[0].ctx;
+    const srKhz = (c.sampleRate / 1000).toFixed(1).replace(".0", "");
+    const latMs = Math.round(((c.baseLatency || 0) + (c.outputLatency || 0)) * 1000);
+    latBadge.textContent = latMs > 0 ? `${srKhz} kHz · ${latMs} ms` : `${srKhz} kHz`;
+    latBadge.classList.toggle("warn", c.sampleRate !== 48000 || latMs > 30);
+    latBadge.title = c.sampleRate !== 48000
+      ? `Atenção: Windows rodando em ${c.sampleRate} Hz (Cube Baby é 48 kHz). Ajuste no Painel de Som do Windows.`
+      : `Sample rate nativo 48 kHz · Latência reportada: ${latMs} ms`;
+  }
 }
 
+let _clipHoldUntil = 0;
 function monitorVuLoop() {
   if (!liveMonitor.running || !liveMonitor.analyser || !liveMonitor.vuBuf) return;
   liveMonitor.analyser.getFloatTimeDomainData(liveMonitor.vuBuf);
   let sum = 0;
-  for (let i = 0; i < liveMonitor.vuBuf.length; i++) sum += liveMonitor.vuBuf[i] * liveMonitor.vuBuf[i];
+  let peak = 0;
+  for (let i = 0; i < liveMonitor.vuBuf.length; i++) {
+    const v = liveMonitor.vuBuf[i];
+    const av = Math.abs(v);
+    if (av > peak) peak = av;
+    sum += v * v;
+  }
   const rms = Math.sqrt(sum / liveMonitor.vuBuf.length);
   const pct = Math.min(100, Math.round(rms * 380));
   const vu = document.getElementById("mon-vu-fill");
   if (vu) vu.style.width = `${pct}%`;
+  const now = performance.now();
+  if (peak >= 0.98) _clipHoldUntil = now + 1200;
+  const clipBadge = document.getElementById("mon-clip-badge");
+  if (clipBadge) {
+    const isClip = now < _clipHoldUntil;
+    clipBadge.textContent = isClip ? "CLIP" : "OK";
+    clipBadge.classList.toggle("clipping", isClip);
+  }
   liveMonitor.rafId = requestAnimationFrame(monitorVuLoop);
 }
 

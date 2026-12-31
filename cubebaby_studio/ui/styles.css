@@ -3390,6 +3390,29 @@ textarea:focus-visible,
   transition: width 45ms linear;
 }
 
+.mon-metric-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #17191e;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.mon-metric-pill.warn {
+  color: #D9953D;
+  border-color: rgba(217, 149, 61, 0.55);
+}
+
+.mon-metric-pill.clipping {
+  background: rgba(238, 130, 128, 0.2);
+  border-color: #EE8280;
+  color: #EE8280;
+}
+
 .mon-refresh-btn {
   min-width: 30px;
   min-height: 30px;

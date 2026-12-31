@@ -1229,6 +1229,21 @@
     document.getElementById("btn-banner-update")?.addEventListener("click", installAndroidUpdate);
     document.getElementById("btn-banner-dismiss")?.addEventListener("click", () => updBanner?.classList.add("hidden"));
 
+    /* Comparador A/B Instantâneo no Pedal Android */
+    const abAndroid = { active: "A", A: null, B: null };
+    const abAndroidBtn = document.getElementById("btn-android-ab");
+    abAndroidBtn?.addEventListener("click", () => {
+      abAndroid[abAndroid.active] = { ...state.patch };
+      const next = abAndroid.active === "A" ? "B" : "A";
+      if (!abAndroid[next]) abAndroid[next] = { ...state.patch };
+      abAndroid.active = next;
+      abAndroidBtn.textContent = next;
+      abAndroidBtn.style.borderColor = next === "B" ? "var(--primary)" : "";
+      abAndroidBtn.style.color = next === "B" ? "var(--primary)" : "";
+      applyPatchLive({ ...abAndroid[next] }, state.slot);
+      toast(`Comparador A/B: lado ${next}`);
+    });
+
     renderPedal();
     renderPresets();
     loadCatalogPresets();

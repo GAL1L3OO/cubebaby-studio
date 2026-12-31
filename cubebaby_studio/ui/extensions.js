@@ -922,5 +922,425 @@
 
     // Checagem silenciosa 3s após abrir o app (respeitando Modo Offline)
     setTimeout(() => checkDesktopUpdate(true), 3000);
+
+    /* ==================== 5. COMPARADOR A/B INSTANTÂNEO NO PEDAL ==================== */
+    const abState = { active: "A", A: null, B: null };
+    const abToggleBtn = document.getElementById("btn-ab-toggle");
+    const abCopyBtn = document.getElementById("btn-ab-copy");
+
+    function syncAbButtons() {
+      if (abToggleBtn) {
+        abToggleBtn.textContent = `Comp: ${abState.active}`;
+        abToggleBtn.style.borderColor = abState.active === "B" ? "var(--accent-amber)" : "";
+      }
+      if (abCopyBtn) abCopyBtn.textContent = abState.active === "A" ? "A→B" : "B→A";
+    }
+
+    function toggleAbCompare() {
+      if (typeof state === "undefined" || !state.patch) return;
+      abState[abState.active] = { ...state.patch };
+      const next = abState.active === "A" ? "B" : "A";
+      if (!abState[next]) abState[next] = { ...state.patch };
+      abState.active = next;
+      if (typeof applyPatchToState === "function") applyPatchToState({ ...abState[next] }, true);
+      syncAbButtons();
+      showToast(`Comparador A/B: ouvindo regulagem ${next}`);
+    }
+
+    abToggleBtn?.addEventListener("click", toggleAbCompare);
+    abCopyBtn?.addEventListener("click", () => {
+      if (typeof state === "undefined" || !state.patch) return;
+      const other = abState.active === "A" ? "B" : "A";
+      abState[abState.active] = { ...state.patch };
+      abState[other] = { ...state.patch };
+      showToast(`Regulagem ${abState.active} copiada para ${other}!`);
+    });
+    syncAbButtons();
+
+    /* ==================== 6. SETLISTS / BANCOS DE SHOW (A+B+C) & .CBBANK ==================== */
+    const setlistsGrid = document.getElementById("setlists-grid");
+    let cachedSetlists = [];
+
+    function renderSetlists() {
+      if (!setlistsGrid) return;
+      if (!cachedSetlists.length) {
+        setlistsGrid.innerHTML = `<div class="engineer-output empty-state" style="grid-column:1/-1">Nenhum setlist salvo ainda. Monte seus 3 slots (A, B e C) e clique em <strong>Salvar Banco A+B+C</strong> para trocar de show em 1 clique.</div>`;
+        return;
+      }
+      setlistsGrid.innerHTML = cachedSetlists.map((st, idx) => {
+        const a = st.slots?.A || {};
+        const b = st.slots?.B || {};
+        const c = st.slots?.C || {};
+        return `
+          <div class="t3k-result-card">
+            <h4>${escapeHtml(st.name)}</h4>
+            <div class="t3k-result-meta">
+              <strong>A:</strong> Amp ${a.type_slot || 1} (Gain ${a.gain ?? 0}%) ·
+              <strong>B:</strong> Amp ${b.type_slot || 1} (Gain ${b.gain ?? 0}%) ·
+              <strong>C:</strong> Amp ${c.type_slot || 1} (Gain ${c.gain ?? 0}%)
+            </div>
+            ${st.description ? `<div class="hint">${escapeHtml(st.description)}</div>` : ""}
+            <div class="t3k-result-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-sl-flash="${idx}">Enviar A+B+C p/ Pedal</button>
+              <a class="btn btn-ghost btn-sm" href="/api/setlists/${encodeURIComponent(st.id)}/export" style="text-decoration:none">Exportar .cbbank</a>
+              <button type="button" class="btn btn-danger btn-sm" data-sl-del="${idx}">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      setlistsGrid.querySelectorAll("[data-sl-flash]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const st = cachedSetlists[Number(btn.dataset.slFlash)];
+          if (!st) return;
+          btn.disabled = true;
+          btn.textContent = "Gravando Flash...";
+          try {
+            const inVal = document.getElementById("midi-in-select")?.value ?? "";
+            const outVal = document.getElementById("midi-out-select")?.value ?? "";
+            const res = await fetch("/api/hardware/midi/write-bank", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                slots: st.slots,
+                in_port_id: inVal === "" ? null : Number(inVal),
+                out_port_id: outVal === "" ? null : Number(outVal),
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || "Falha ao gravar banco na Cube Baby");
+            if (typeof state !== "undefined" && state.bankSlots) {
+              state.bankSlots = { A: { ...st.slots.A }, B: { ...st.slots.B }, C: { ...st.slots.C } };
+            }
+            showToast(data.message || `Setlist "${st.name}" gravado na Flash (A+B+C)!`);
+          } catch (err) {
+            showToast(`Erro ao gravar setlist: ${err.message}`);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Enviar A+B+C p/ Pedal";
+          }
+        });
+      });
+
+      setlistsGrid.querySelectorAll("[data-sl-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const st = cachedSetlists[Number(btn.dataset.slDel)];
+          if (!st) return;
+          const ok = typeof askConfirm === "function"
+            ? await askConfirm("Excluir Setlist", `Deseja remover o setlist "${st.name}"?`)
+            : true;
+          if (!ok) return;
+          const res = await fetch(`/api/setlists/${encodeURIComponent(st.id)}`, { method: "DELETE" });
+          if (res.ok) {
+            showToast(`Setlist "${st.name}" removido.`);
+            loadSetlists();
+          }
+        });
+      });
+    }
+
+    async function loadSetlists() {
+      try {
+        const res = await fetch("/api/setlists");
+        if (!res.ok) return;
+        const data = await res.json();
+        cachedSetlists = Array.isArray(data.setlists) ? data.setlists : [];
+        renderSetlists();
+      } catch (_) {}
+    }
+
+    document.getElementById("btn-save-setlist")?.addEventListener("click", async () => {
+      const inp = document.getElementById("setlist-name-input");
+      const name = (inp?.value || "").trim() || `Setlist ${new Date().toLocaleDateString("pt-BR")}`;
+      const basePatch = (typeof state !== "undefined" && state.patch) ? { ...state.patch } : {};
+      const bank = (typeof state !== "undefined" && state.bankSlots) ? state.bankSlots : {};
+      const slots = {
+        A: bank.A ? { ...bank.A } : { ...basePatch },
+        B: bank.B ? { ...bank.B } : { ...basePatch },
+        C: bank.C ? { ...bank.C } : { ...basePatch },
+      };
+      if (typeof state !== "undefined" && state.targetSlot && slots[state.targetSlot]) {
+        slots[state.targetSlot] = { ...basePatch };
+      }
+      try {
+        const res = await fetch("/api/setlists", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, slots }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Erro ao salvar setlist");
+        if (inp) inp.value = "";
+        showToast(`Setlist "${data.name}" salvo no SQLite!`);
+        loadSetlists();
+      } catch (err) {
+        showToast(`Erro: ${err.message}`);
+      }
+    });
+
+    document.getElementById("input-import-cbbank")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const res = await fetch("/api/setlists/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Arquivo .cbbank inválido");
+        showToast(`Banco "${data.name}" importado!`);
+        loadSetlists();
+      } catch (err) {
+        showToast(`Erro ao importar .cbbank: ${err.message}`);
+      }
+      e.target.value = "";
+    });
+
+    loadSetlists();
+
+    /* ==================== 7. MIDI LEARN (WEB MIDI — M-VAVE CHOCOLATE / CONTROLADORES) ==================== */
+    const MIDI_LEARN_KEY = "cubebaby_midi_learn_v1";
+    const MIDI_ACTIONS = [
+      { id: "slot_a", label: "Selecionar Slot A" },
+      { id: "slot_b", label: "Selecionar Slot B" },
+      { id: "slot_c", label: "Selecionar Slot C" },
+      { id: "foot_a", label: "Toggle Footswitch A (Reverb+IR)" },
+      { id: "foot_b", label: "Toggle Footswitch B (Mod+Delay)" },
+      { id: "foot_c", label: "Toggle Footswitch C (Preamp)" },
+      { id: "ab_toggle", label: "Alternar Comparação A/B" },
+      { id: "monitor_toggle", label: "Ligar/Desligar Som PC" },
+    ];
+    let midiLearnMap = {};
+    try { midiLearnMap = JSON.parse(localStorage.getItem(MIDI_LEARN_KEY) || "{}"); } catch (_) {}
+    let midiLearningAction = null;
+    let webMidiAccess = null;
+
+    function executeMidiMappedAction(actionId) {
+      if (actionId === "slot_a" || actionId === "slot_b" || actionId === "slot_c") {
+        const sel = document.getElementById("target-slot-select");
+        if (sel) {
+          sel.value = actionId.slice(-1).toUpperCase();
+          sel.dispatchEvent(new Event("change"));
+        }
+      } else if (actionId === "foot_a" || actionId === "foot_b" || actionId === "foot_c") {
+        const keyMap = { foot_a: "footswitch_a_reverb_ir", foot_b: "footswitch_b_mod_delay", foot_c: "footswitch_c_preamp" };
+        const k = keyMap[actionId];
+        if (typeof state !== "undefined" && state.patch && typeof applyPatchToState === "function") {
+          const next = { ...state.patch, [k]: !state.patch[k] };
+          applyPatchToState(next, true);
+        }
+      } else if (actionId === "ab_toggle") {
+        toggleAbCompare();
+      } else if (actionId === "monitor_toggle" && typeof toggleLiveMonitor === "function") {
+        toggleLiveMonitor();
+      }
+    }
+
+    function renderMidiLearnGrid() {
+      const grid = document.getElementById("midi-learn-grid");
+      if (!grid) return;
+      grid.innerHTML = MIDI_ACTIONS.map((a) => {
+        const bound = midiLearnMap[a.id] || "Não mapeado";
+        const isLearning = midiLearningAction === a.id;
+        return `
+          <div class="t3k-result-card" style="padding:10px">
+            <div style="font-weight:600;font-size:13px">${escapeHtml(a.label)}</div>
+            <div class="t3k-result-meta" style="margin:4px 0 8px">${isLearning ? "Pise no pedal agora..." : escapeHtml(bound)}</div>
+            <button type="button" class="btn ${isLearning ? "btn-primary" : "btn-ghost"} btn-sm" data-ml-act="${a.id}">
+              ${isLearning ? "Aguardando MIDI..." : "Aprender"}
+            </button>
+          </div>
+        `;
+      }).join("");
+      grid.querySelectorAll("[data-ml-act]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!webMidiAccess) await initWebMidi();
+          const act = btn.dataset.mlAct;
+          midiLearningAction = midiLearningAction === act ? null : act;
+          renderMidiLearnGrid();
+        });
+      });
+    }
+
+    function onWebMidiMessage(ev) {
+      const [status, d1, d2] = ev.data || [];
+      if (status === undefined) return;
+      const type = status & 0xF0;
+      let sig = null;
+      if (type === 0xC0) sig = `PC:${d1}`;
+      else if (type === 0xB0 && (d2 === undefined || d2 > 0)) sig = `CC:${d1}`;
+      else if (type === 0x90 && d2 > 0) sig = `NOTE:${d1}`;
+      if (!sig) return;
+
+      if (midiLearningAction) {
+        midiLearnMap[midiLearningAction] = sig;
+        localStorage.setItem(MIDI_LEARN_KEY, JSON.stringify(midiLearnMap));
+        showToast(`MIDI Learn: ${sig} vinculado!`);
+        midiLearningAction = null;
+        renderMidiLearnGrid();
+        return;
+      }
+      for (const [act, mapped] of Object.entries(midiLearnMap)) {
+        if (mapped === sig) executeMidiMappedAction(act);
+      }
+    }
+
+    async function initWebMidi() {
+      const st = document.getElementById("midi-learn-status");
+      if (!navigator.requestMIDIAccess) {
+        if (st) st.textContent = "Este navegador não suporta Web MIDI API (use Chrome ou Edge).";
+        return;
+      }
+      try {
+        webMidiAccess = await navigator.requestMIDIAccess();
+        const bindInputs = () => {
+          const names = [];
+          for (const inp of webMidiAccess.inputs.values()) {
+            inp.onmidimessage = onWebMidiMessage;
+            names.push(inp.name || "MIDI");
+          }
+          if (st) {
+            st.textContent = names.length
+              ? `Web MIDI ativo (${names.length} entrada(s): ${names.join(", ")})`
+              : "Web MIDI ativo — conecte um pedal controlador (ex.: M-VAVE Chocolate).";
+          }
+        };
+        bindInputs();
+        webMidiAccess.onstatechange = bindInputs;
+      } catch (err) {
+        if (st) st.textContent = `Permissão Web MIDI negada: ${err.message}`;
+      }
+    }
+
+    document.getElementById("btn-midi-learn-init")?.addEventListener("click", initWebMidi);
+    document.getElementById("btn-midi-learn-clear")?.addEventListener("click", () => {
+      midiLearnMap = {};
+      midiLearningAction = null;
+      localStorage.removeItem(MIDI_LEARN_KEY);
+      renderMidiLearnGrid();
+      showToast("Mapeamentos MIDI Learn limpos.");
+    });
+    renderMidiLearnGrid();
+
+    /* ==================== 8. ANALISADOR FFT DE RESPOSTA DE FREQUÊNCIA DE IR (.WAV) ==================== */
+    function computeRadix2FftMag(samples, fftSize) {
+      const re = new Float32Array(fftSize);
+      const im = new Float32Array(fftSize);
+      const n = Math.min(samples.length, fftSize);
+      for (let i = 0; i < n; i++) {
+        const w = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (n - 1 || 1));
+        re[i] = samples[i] * w;
+      }
+      let j = 0;
+      for (let i = 0; i < fftSize; i++) {
+        if (i < j) {
+          [re[i], re[j]] = [re[j], re[i]];
+          [im[i], im[j]] = [im[j], im[i]];
+        }
+        let m = fftSize >> 1;
+        while (m >= 1 && j >= m) { j -= m; m >>= 1; }
+        j += m;
+      }
+      for (let len = 2; len <= fftSize; len <<= 1) {
+        const half = len >> 1;
+        const ang = (-2 * Math.PI) / len;
+        const wRe = Math.cos(ang);
+        const wIm = Math.sin(ang);
+        for (let i = 0; i < fftSize; i += len) {
+          let curRe = 1, curIm = 0;
+          for (let k = 0; k < half; k++) {
+            const uRe = re[i + k], uIm = im[i + k];
+            const vRe = re[i + k + half] * curRe - im[i + k + half] * curIm;
+            const vIm = re[i + k + half] * curIm + im[i + k + half] * curRe;
+            re[i + k] = uRe + vRe;
+            im[i + k] = uIm + vIm;
+            re[i + k + half] = uRe - vRe;
+            im[i + k + half] = uIm - vIm;
+            const nextRe = curRe * wRe - curIm * wIm;
+            curIm = curRe * wIm + curIm * wRe;
+            curRe = nextRe;
+          }
+        }
+      }
+      const mags = new Float32Array(fftSize / 2);
+      for (let i = 0; i < mags.length; i++) {
+        mags[i] = Math.hypot(re[i], im[i]);
+      }
+      return mags;
+    }
+
+    function drawIrFftCurve(audioBuf, label) {
+      const canvas = document.getElementById("ir-fft-canvas");
+      const meta = document.getElementById("ir-fft-meta");
+      if (!canvas) return;
+      const ctx2d = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx2d.clearRect(0, 0, w, h);
+      ctx2d.fillStyle = "#101113";
+      ctx2d.fillRect(0, 0, w, h);
+
+      const sr = audioBuf.sampleRate;
+      const ch0 = audioBuf.getChannelData(0);
+      const fftSize = 2048;
+      const mags = computeRadix2FftMag(ch0, fftSize);
+      let maxMag = 1e-6;
+      for (let i = 1; i < mags.length; i++) if (mags[i] > maxMag) maxMag = mags[i];
+
+      const fMin = 60, fMax = 12000;
+      const logMin = Math.log10(fMin), logMax = Math.log10(fMax);
+      const freqToX = (f) => ((Math.log10(f) - logMin) / (logMax - logMin)) * (w - 40) + 20;
+
+      // Grade logarítmica
+      ctx2d.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx2d.fillStyle = "#8a929e";
+      ctx2d.font = "10px monospace";
+      [80, 200, 500, 1000, 2500, 5000, 10000].forEach((f) => {
+        const x = freqToX(f);
+        ctx2d.beginPath();
+        ctx2d.moveTo(x, 12);
+        ctx2d.lineTo(x, h - 22);
+        ctx2d.stroke();
+        ctx2d.fillText(f >= 1000 ? `${f / 1000}k` : `${f}Hz`, x - 12, h - 7);
+      });
+
+      // Curva de magnitude (dB normalizado -42 dB..0 dB)
+      ctx2d.beginPath();
+      let started = false;
+      for (let i = 1; i < mags.length; i++) {
+        const freq = (i * sr) / fftSize;
+        if (freq < fMin || freq > fMax) continue;
+        const db = Math.max(-42, 20 * Math.log10((mags[i] + 1e-9) / maxMag));
+        const x = freqToX(freq);
+        const y = 16 + ((-db) / 42) * (h - 42);
+        if (!started) { ctx2d.moveTo(x, y); started = true; }
+        else ctx2d.lineTo(x, y);
+      }
+      ctx2d.strokeStyle = "#D9953D";
+      ctx2d.lineWidth = 2;
+      ctx2d.stroke();
+
+      if (meta) {
+        const durMs = Math.round((audioBuf.length / sr) * 1000);
+        meta.textContent = `${label} · ${(sr / 1000).toFixed(1)} kHz · ${durMs} ms · Curva FFT 60 Hz – 12 kHz`;
+      }
+    }
+
+    document.getElementById("ir-fft-file-input")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const tmpCtx = new AudioCtx();
+        const buf = await tmpCtx.decodeAudioData(await file.arrayBuffer());
+        drawIrFftCurve(buf, file.name);
+        await tmpCtx.close();
+      } catch (err) {
+        showToast(`Erro ao analisar IR .wav: ${err.message}`);
+      }
+      e.target.value = "";
+    });
   });
 })();
