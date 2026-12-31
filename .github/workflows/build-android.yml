@@ -70,13 +70,19 @@ jobs:
           name: CubeBabyStudio-Android-Debug-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Attach Signed Release APK to tagged GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE == 'true'
+      - name: Attach APK to tagged GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          cp android-app/app/build/outputs/apk/release/app-release.apk "CubeBabyStudio-Android-${TAG_NAME}.apk"
+          if [ "${HAS_KEYSTORE}" = "true" ]; then
+            APK_NAME="CubeBabyStudio-Android-${TAG_NAME}.apk"
+            cp android-app/app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+          else
+            APK_NAME="CubeBabyStudio-Android-${TAG_NAME}-debug.apk"
+            cp android-app/app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
+          fi
           NOTES_FILE="docs/RELEASE_NOTES_${TAG_NAME}.md"
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
             if [ -f "${NOTES_FILE}" ]; then
@@ -89,4 +95,4 @@ jobs:
               gh release create "${TAG_NAME}" --title "CubeBaby Studio ${TAG_NAME}" --generate-notes
             fi
           fi
-          gh release upload "${TAG_NAME}" "CubeBabyStudio-Android-${TAG_NAME}.apk" --clobber
+          gh release upload "${TAG_NAME}" "${APK_NAME}" --clobber
