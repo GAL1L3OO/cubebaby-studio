@@ -399,6 +399,16 @@
         { key: "mix", label: "Mix", min: 0, max: 100, step: 1, val: 26, unit: "%" },
       ],
     },
+    wah: {
+      name: "Wah-Wah (CryBaby / Auto)",
+      params: [
+        { key: "position", label: "Pedal (Heel→Toe)", min: 0, max: 100, step: 1, val: 52, unit: "%" },
+        { key: "rate", label: "Auto-Wah LFO", min: 0, max: 6, step: 0.1, val: 1.6, unit: "Hz" },
+        { key: "depth", label: "Profundidade", min: 0, max: 100, step: 1, val: 80, unit: "%" },
+        { key: "resonance", label: "Ressonância (Q)", min: 2, max: 14, step: 0.5, val: 8.0, unit: "Q" },
+        { key: "mix", label: "Mix", min: 0, max: 100, step: 1, val: 88, unit: "%" },
+      ],
+    },
   };
 
   let addonChain = [];
@@ -581,6 +591,42 @@
       dry.connect(out);
       inputNode.connect(conv);
       conv.connect(wet);
+      wet.connect(out);
+      return out;
+    }
+
+    if (pedal.type === "wah") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const mix = Number(p.mix ?? 88) / 100;
+      dry.gain.value = Math.max(0.15, 1 - mix * 0.75);
+      wet.gain.value = mix * 1.4;
+
+      const filt = ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      const posNorm = Number(p.position ?? 52) / 100;
+      const centerFreq = 380 + posNorm * 1650;
+      filt.frequency.value = centerFreq;
+      filt.Q.value = Number(p.resonance ?? 8.0);
+
+      const rate = Number(p.rate ?? 1.6);
+      const depthPct = Number(p.depth ?? 80) / 100;
+      if (rate > 0.05 && depthPct > 0.02) {
+        const lfo = ctx.createOscillator();
+        lfo.type = "sine";
+        lfo.frequency.value = rate;
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.value = Math.min(centerFreq - 220, 820) * depthPct;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filt.frequency);
+        lfo.start();
+      }
+
+      const out = ctx.createGain();
+      inputNode.connect(dry);
+      dry.connect(out);
+      inputNode.connect(filt);
+      filt.connect(wet);
       wet.connect(out);
       return out;
     }
