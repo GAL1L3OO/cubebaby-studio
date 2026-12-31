@@ -3420,6 +3420,10 @@ textarea:focus-visible,
   font-size: 11px;
 }
 
+.mon-ir-chip.hidden {
+  display: none;
+}
+
 .mon-ir-chip button {
   background: transparent;
   border: none;

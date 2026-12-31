@@ -199,6 +199,8 @@ def search_community_presets(
         desc = str(row.get("description") or "").strip()
         preamp_info = PREAMP_MODELS.get(patch["type_slot"])
         ir_info = IR_CAB_MODELS.get(patch["ir_cab_slot"])
+        preamp_name = preamp_info.get("name") if isinstance(preamp_info, dict) else getattr(preamp_info, "name", "")
+        ir_name = ir_info.get("name") if isinstance(ir_info, dict) else getattr(ir_info, "name", "")
         presets.append(
             {
                 "id": row.get("id"),
@@ -211,8 +213,8 @@ def search_community_presets(
                 "vote_up": int(row.get("vote_up_count") or 0),
                 "custom_ir": row.get("custom_ir"),
                 "tone_type": _infer_tone_type(name, desc, patch),
-                "mapped_preamp": f"{patch['type_slot']:02d} {preamp_info.name}" if preamp_info else f"Slot {patch['type_slot']}",
-                "mapped_ir": f"{patch['ir_cab_slot']:02d} {ir_info.name}" if ir_info else f"Slot {patch['ir_cab_slot']}",
+                "mapped_preamp": f"{patch['type_slot']:02d} {preamp_name}" if preamp_name else f"Slot {patch['type_slot']}",
+                "mapped_ir": f"{patch['ir_cab_slot']:02d} {ir_name}" if ir_name else f"Slot {patch['ir_cab_slot']}",
                 "patch": patch,
                 "source_url": COMMUNITY_SITE_URL,
             }
