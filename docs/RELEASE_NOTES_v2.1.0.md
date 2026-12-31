@@ -20,5 +20,8 @@ Versão **2.1.0** do **CubeBaby Studio** para **Cuvave / M-VAVE Cube Baby (Guita
 - Desfazer/Refazer (`Ctrl+Z` / `Ctrl+Y`), gravador via `AudioWorkletNode`, metrônomo com agendador lookahead (zero jitter), modal de configuração de IA Online e toggle **Modo 100% Offline**.
 
 ### Android USB-OTG (`CubeBabyStudio-Android-v2.1.0.apk`)
-- WebView endurecida (`allowBackup="false"`, `allowFileAccess = false`, `shouldOverrideUrlLoading` restrito à origem local) e permissão `RECORD_AUDIO` solicitada sob demanda.
-- Suporte a `/api/hardware/midi/live-patch` no `android_bridge.js` e sincronização thread-safe nas operações SysEx.
+- **Biblioteca da Comunidade Online nativa em Kotlin** (`CommunityPresetsClient.kt`): busca, ordenação, paginação, contador de votos, aplicação direta no pedal via USB-OTG e salvamento local sem bloqueios de CORS do WebView.
+- **Aba Presets renovada**: sub-abas **Meus Presets** (com filtro de busca instantânea) e **Comunidade Online**, além de modal de confirmação antes de apagar presets locais.
+- **Desfazer / Refazer no pedal**: botões no topo do CB-01 com histórico de até 50 passos (knobs, footswitches e carregamento de presets).
+- **Modo 100% Offline** no menu de diagnóstico/configurações (bloqueando Comunidade Online e IA externa) e pausa automática do polling USB quando o app vai para segundo plano.
+- WebView endurecida (`allowBackup="false"`, `allowFileAccess = false`, `shouldOverrideUrlLoading` restrito à origem local), permissão `RECORD_AUDIO` solicitada sob demanda, suporte a `/api/hardware/midi/live-patch` no `android_bridge.js` e sincronização thread-safe nas operações SysEx.
